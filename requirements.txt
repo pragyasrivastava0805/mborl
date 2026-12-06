@@ -5,4 +5,4 @@ distrax >= 0.1.5
 ml_collections
 matplotlib
 moviepy
-wandb
+wandb == 0.19.11  # newer wandb rejects Settings(start_method=...) used in utils/log_utils.py
