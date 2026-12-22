@@ -220,39 +220,23 @@ class IQLAgent(flax.struct.PyTreeNode):
         return cls(rng, network=network, config=flax.core.FrozenDict(**config))
 
 
-def get_config(preset=''):
+def get_config():
     config = ml_collections.ConfigDict(
         dict(
             agent_name='iql',
             lr=3e-4,
-            batch_size=1024,
-            actor_hidden_dims=(512, 512, 512),
-            value_hidden_dims=(512, 512, 512),
+            batch_size=256,
+            actor_hidden_dims=(512, 512, 512, 512),
+            value_hidden_dims=(512, 512, 512, 512),
             layer_norm=True,
-            actor_layer_norm=ml_collections.config_dict.placeholder(bool),
+            actor_layer_norm=False,
             discount=0.99,
             tau=0.005,
             expectile=0.9,
-            actor_loss='ddpgbc',
-            alpha=0.003,
+            actor_loss='awr',
+            alpha=10.0,
             const_std=True,
             dataset_class='CDataset',
         )
     )
-    if preset == 'fql':
-        config.batch_size = 256
-        config.actor_hidden_dims = (512, 512, 512, 512)
-        config.value_hidden_dims = (512, 512, 512, 512)
-        config.layer_norm = True
-        config.actor_layer_norm = False
-        config.actor_loss = 'awr'
-        config.alpha = 10.0
-    elif preset == 'fql_manip':
-        config.batch_size = 256
-        config.actor_hidden_dims = (256, 256, 256, 256)
-        config.value_hidden_dims = (256, 256, 256, 256)
-        config.layer_norm = True
-        config.actor_layer_norm = False
-        config.actor_loss = 'awr'
-        config.alpha = 10.0
     return config

@@ -180,31 +180,32 @@ def get_config(preset=''):
         dict(
             agent_name='rebrac',
             lr=3e-4,
-            batch_size=1024,
-            actor_hidden_dims=(512, 512, 512),
-            value_hidden_dims=(512, 512, 512),
+            batch_size=256,
+            actor_hidden_dims=(512, 512, 512, 512),
+            value_hidden_dims=(512, 512, 512, 512),
             layer_norm=True,
-            actor_layer_norm=ml_collections.config_dict.placeholder(bool),
+            actor_layer_norm=False,
             discount=0.99,
             tau=0.005,
             policy_noise=0.2,
             noise_clip=0.5,
-            beta_actor=0.03,
-            beta_critic=0.001,
-            actor_freq=1,
-            actor_bc_sum=False,
-            clip_target_q=True,
+            beta_actor=0.01,
+            beta_critic=0.01,
+            actor_freq=2,
+            actor_bc_sum=True,
+            clip_target_q=False,
             dataset_class='CDataset',
             gc_negative=True,
         )
     )
-    if preset == 'fql':
-        config.batch_size = 256
-        config.actor_hidden_dims = (512, 512, 512, 512)
-        config.value_hidden_dims = (512, 512, 512, 512)
-        config.layer_norm = True
-        config.actor_layer_norm = False
-        config.actor_freq = 2
-        config.actor_bc_sum = True
-        config.clip_target_q = False
+    if preset == 'pointmaze':
+        config.batch_size = 1024
+        config.actor_hidden_dims = (512, 512, 512)
+        config.value_hidden_dims = (512, 512, 512)
+        config.actor_layer_norm = True
+        config.beta_actor = 0.03
+        config.beta_critic = 0.001
+        config.actor_freq = 1
+        config.actor_bc_sum = False
+        config.clip_target_q = True
     return config

@@ -1,6 +1,6 @@
 # 1M-Step OGBench Results Summary (`baselines` Branch)
 
-- **Raw logs included:** `results/exp_baselines_1m/scalembrl/` (`3755` deduplicated runs: `3693` completed at 1M steps, `62` partial/paused checkpoints across `135` method groups).
+- **Raw logs included:** `results/exp_baselines_1m/scalembrl/` (`3880` deduplicated runs: `3818` completed at 1M steps, `62` partial/paused checkpoints across `136` method groups).
 - **Metrics:** `L3` = mean of last 3 evaluations (800k, 900k, 1M); `Peak` = max evaluation across 100k..1M (15 eval episodes per task, seed 0 unless noted).
 - **Regenerate:** `python3 scripts/summarize_1m_results.py`
 
@@ -8,7 +8,10 @@
 
 | Method | PM-M | PM-L | AM-M | AM-L | HM-M | All-25 L3 | All-25 Peak |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `baselines_cql` | 100.0% | 40.0% | 88.9% | 70.7% | 4.9% | **60.9%** | 70.1% |
+| `baselines_iql` | 84.4% | 65.8% | 63.1% | 28.0% | 21.8% | **52.6%** | 75.5% |
 | `baselines_paper999_rcfm1s_rsnis_multi_H5_uniform` | 83.1% | 80.0% | 70.7% | 16.4% | 0.0% | **50.0%** | 57.9% |
+| `baselines_rebrac` | 28.4% | 0.0% | 99.1% | 82.7% | 35.5% | **49.2%** | 66.7% |
 | `baselines_mac` | 100.0% | 80.0% | 45.3% | 12.9% | 4.4% | **48.5%** | 52.0% |
 | `baselines_paper999_rcfm1s_rsnis_multi_H5_exp1` | 82.2% | 71.1% | 65.8% | 20.4% | 0.0% | **47.9%** | 57.1% |
 | `baselines_paper999_rcfm1s_revbc_multi_H5_exp1` | 93.8% | 20.0% | 76.4% | 42.2% | 0.0% | **46.5%** | 56.5% |
@@ -40,9 +43,7 @@
 | `baselines_paper999_rcfm1s_combo_H5` | 46.7% | 40.0% | 18.7% | 2.7% | 0.0% | **21.6%** | 28.0% |
 | `baselines_paper999_rcfm1s_combo_fwdsnis_H5` | 46.2% | 20.0% | 34.7% | 2.2% | 0.0% | **20.6%** | 26.9% |
 | `baselines_paper999_combo_H5` | 60.0% | 40.0% | 0.4% | 2.7% | 0.0% | **20.6%** | 21.6% |
-| `baselines_iql` | 39.6% | 8.4% | 22.7% | 11.6% | 20.0% | **20.4%** | 37.6% |
 | `baselines_reverse_untruncated_H25` | 50.7% | 7.6% | 35.1% | 3.1% | 4.4% | **20.2%** | 32.8% |
-| `baselines_rebrac` | 28.4% | 0.0% | 21.3% | 32.4% | 14.7% | **19.4%** | 49.3% |
 | `baselines_reverse_morel_anchor_bootstrap` | 28.9% | 0.0% | 47.5% | 9.8% | 7.5% | **18.8%** | 29.3% |
 | `baselines_nstep_iql_n5` | 69.3% | 0.0% | 4.0% | 0.4% | 16.0% | **17.9%** | 27.5% |
 | `baselines_reverse_rebrac_exp` | 26.7% | 0.0% | 28.9% | 23.6% | 1.8% | **16.2%** | 33.3% |
@@ -56,9 +57,9 @@
 | `baselines_reverse_cql_argmax` | 0.0% | 0.0% | 7.6% | 0.4% | 0.9% | **1.8%** | 14.7% |
 | `baselines_forward_rollouts_exp` | 0.0% | 7.6% | 0.9% | 0.0% | 0.0% | **1.7%** | 18.1% |
 | `baselines_forward_morel_iql` | 0.0% | 0.0% | 6.7% | 0.4% | 0.4% | **1.5%** | 10.1% |
-| `baselines_cql` | 0.0% | 0.0% | 3.1% | 0.0% | 4.0% | **1.4%** | 8.3% |
 | `baselines_reverse_cql_qbeta` | 0.0% | 0.0% | 5.8% | 0.9% | 0.0% | **1.3%** | 9.1% |
 | `baselines_forward_rollouts_qbeta` | 0.0% | 0.0% | 5.3% | 0.0% | 0.4% | **1.2%** | 9.9% |
+| `baselines_bc` | 0.0% | 0.0% | 0.4% | 0.0% | 3.1% | **0.7%** | 2.1% |
 | `baselines_mopo` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 7.5% |
 | `baselines_mbpo` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 3.5% |
 | `baselines_morel` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% |
@@ -67,16 +68,19 @@
 
 | Method | PM-M | PM-L | AM-M | AM-L | HM-M | Task-1 L3 | Task-1 Peak |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `baselines_cql` | 100.0% | 100.0% | 100.0% | 53.3% | 0.0% | **70.7%** | 72.0% |
 | `baselines_mac` | 100.0% | 100.0% | 88.9% | 8.9% | 0.0% | **59.6%** | 65.3% |
 | `baselines_paper999_rcfm1s_rsnis_multi_H5_exp1` | 66.7% | 66.7% | 84.4% | 48.9% | 0.0% | **53.3%** | 74.7% |
 | `baselines_paper999_rcfm1s_rsnis_multi_H5_uniform` | 100.0% | 100.0% | 60.0% | 0.0% | 0.0% | **52.0%** | 53.3% |
 | `baselines_reverse_rollouts_qbeta_nousad_H5` | 100.0% | 0.0% | 93.3% | 13.3% | 31.1% | **47.5%** | 52.0% |
 | `baselines_paper999_rcfm1s_revbc_multi_H5_exp1` | 100.0% | 0.0% | 57.8% | 77.8% | 0.0% | **47.1%** | 76.0% |
 | `baselines_reverse_rollouts_exp` | 100.0% | 0.0% | 95.6% | 15.6% | 24.4% | **47.1%** | 54.7% |
+| `baselines_iql` | 100.0% | 26.7% | 48.9% | 33.3% | 24.4% | **46.7%** | 78.7% |
 | `baselines_paper999_fix_combo_H5` | 100.0% | 100.0% | 26.7% | 0.0% | 0.0% | **45.3%** | 60.0% |
 | `baselines_reverse_rollouts_qbeta_nousad_H1` | 100.0% | 0.0% | 95.6% | 11.1% | 20.0% | **45.3%** | 53.3% |
 | `baselines_paper999_rcfm1s_revbc_multi_H5_uniform` | 33.3% | 100.0% | 73.3% | 15.6% | 0.0% | **44.4%** | 61.3% |
 | `baselines_paper999_fix_rsnis_multi_H5_exp1` | 100.0% | 66.7% | 31.1% | 15.6% | 0.0% | **42.7%** | 60.0% |
+| `baselines_rebrac` | 0.0% | 0.0% | 100.0% | 100.0% | 13.3% | **42.7%** | 50.7% |
 | `baselines_reverse_rollouts_qbeta` | 100.0% | 20.0% | 68.9% | 0.0% | 22.2% | **42.2%** | 56.0% |
 | `baselines_iql_g995_rcfm1s_rsnis_w250k_f100k_lme_robustclip` | 100.0% | 0.0% | 91.1% | 0.0% | 11.1% | **40.4%** | 41.3% |
 | `baselines_paper999_combo_H5` | 100.0% | 100.0% | 0.0% | 0.0% | 0.0% | **40.0%** | 40.0% |
@@ -154,9 +158,7 @@
 | `baselines_nstep_iql_n5` | 62.2% | 0.0% | 0.0% | 0.0% | 2.2% | **12.9%** | 20.0% |
 | `baselines_reverse_rebrac_exp` | 33.3% | 0.0% | 20.0% | 0.0% | 8.9% | **12.4%** | 33.3% |
 | `baselines_iql_g995_rcfm1s_rsnis_H1_w250k_f100k_uni` | 0.0% | 0.0% | 51.1% | 0.0% | 8.9% | **12.0%** | 40.0% |
-| `baselines_iql` | 20.0% | 0.0% | 24.4% | 0.0% | 15.6% | **12.0%** | 33.3% |
 | `baselines_iql_g995_rcfm1s_rsnis_w250k_f5k_lme_normclip` | 0.0% | 0.0% | 46.7% | 0.0% | 11.1% | **11.6%** | 61.3% |
-| `baselines_rebrac` | 0.0% | 0.0% | 0.0% | 15.6% | 35.6% | **10.2%** | 17.3% |
 | `baselines_iql_ckpt` | 17.8% | 0.0% | 24.4% | 0.0% | 0.0% | **8.4%** | 32.0% |
 | `baselines_forward_rollouts_exp` | 0.0% | 37.8% | 0.0% | 0.0% | 0.0% | **7.6%** | 32.0% |
 | `baselines_forward_morel_rebrac` | 0.0% | 0.0% | 31.1% | 4.4% | 0.0% | **7.1%** | 20.0% |
@@ -168,11 +170,11 @@
 | `baselines_reverse_cql_exp` | 0.0% | 0.0% | 6.7% | 0.0% | 0.0% | **1.3%** | 4.0% |
 | `baselines_forward_morel_iql` | 0.0% | 0.0% | 6.7% | 0.0% | 0.0% | **1.3%** | 2.7% |
 | `baselines_nstep_iql_n15` | 0.0% | 0.0% | 0.0% | 0.0% | 2.2% | **0.4%** | 14.7% |
-| `baselines_cql` | 0.0% | 0.0% | 0.0% | 0.0% | 2.2% | **0.4%** | 1.3% |
 | `baselines_mopo` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 20.0% |
 | `baselines_reverse_cql_qbeta` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 2.7% |
 | `baselines_reverse_morel_cql` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 2.7% |
 | `baselines_reverse_cql_argmax` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 1.3% |
+| `baselines_bc` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% |
 | `baselines_combo` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% |
 | `baselines_forward_rollouts_qbeta` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% |
 | `baselines_mbpo` | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **0.0%** | 0.0% |
@@ -182,6 +184,7 @@
 
 | Method | Completed 1M Stitch Runs by Seed |
 | :--- | :--- |
+| `baselines_bc` | s0: 25, s1: 25, s2: 25, s3: 25, s4: 25 |
 | `baselines_combo` | s0: 5, s1: 25, s2: 25, s3: 25, s4: 25 |
 | `baselines_cql` | s0: 25, s1: 25, s2: 25, s3: 25, s4: 25 |
 | `baselines_forward_morel_cql` | s0: 25, s1: 25, s2: 25, s3: 25, s4: 25 |

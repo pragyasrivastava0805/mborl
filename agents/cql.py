@@ -231,7 +231,7 @@ def get_config():
             actor_lr=1e-4,
             critic_lr=3e-4,
             alpha_lr=3e-4,
-            discount=0.99,
+            discount=0.999,
             tau=0.005,
             target_entropy=ml_collections.config_dict.placeholder(float),
             target_entropy_multiplier=0.5,
