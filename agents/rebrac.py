@@ -36,7 +36,7 @@ class ReBRACAgent(flax.struct.PyTreeNode):
         next_q = jnp.minimum(next_q1, next_q2)
         bc_penalty = jnp.sum((next_actions - next_actions_data) ** 2, axis=-1)
         target_q = rewards + self.config['discount'] * masks * (next_q - self.config['beta_critic'] * bc_penalty)
-        if self.config.get('gc_negative', True):
+        if self.config.get('clip_target_q', True) and self.config.get('gc_negative', True):
             target_q = jnp.clip(target_q, -1.0 / (1.0 - self.config['discount']), 0.0)
         target_q = sg(target_q)
 
@@ -60,7 +60,10 @@ class ReBRACAgent(flax.struct.PyTreeNode):
 
         lmbda = 1.0 / (sg(jnp.abs(q).mean()) + 1e-6)
         q_loss = -lmbda * q.mean()
-        bc_mse = jnp.mean((pi_actions - batch['actions']) ** 2)
+        if self.config.get('actor_bc_sum', False):
+            bc_mse = jnp.sum((pi_actions - batch['actions']) ** 2, axis=-1).mean()
+        else:
+            bc_mse = jnp.mean((pi_actions - batch['actions']) ** 2)
         actor_loss = q_loss + self.config['beta_actor'] * bc_mse
 
         return actor_loss, {
@@ -71,7 +74,7 @@ class ReBRACAgent(flax.struct.PyTreeNode):
         }
 
     @jax.jit
-    def total_loss(self, batch, grad_params, rng=None):
+    def total_loss(self, batch, grad_params, rng=None, actor_weight=1.0):
         info = {}
         rng = rng if rng is not None else self.rng
         critic_rng, actor_rng = jax.random.split(rng)
@@ -84,11 +87,12 @@ class ReBRACAgent(flax.struct.PyTreeNode):
         for k, v in actor_info.items():
             info[f'actor/{k}'] = v
 
-        return critic_loss + actor_loss, info
+        return critic_loss + actor_weight * actor_loss, info
 
-    def target_update(self, network, module_name):
+    def target_update(self, network, module_name, tau=None):
+        tau = self.config['tau'] if tau is None else tau
         new_target_params = jax.tree_util.tree_map(
-            lambda p, tp: p * self.config['tau'] + tp * (1 - self.config['tau']),
+            lambda p, tp: p * tau + tp * (1.0 - tau),
             self.network.params[f'modules_{module_name}'],
             self.network.params[f'modules_target_{module_name}'],
         )
@@ -97,13 +101,17 @@ class ReBRACAgent(flax.struct.PyTreeNode):
     @jax.jit
     def update(self, batch):
         new_rng, rng = jax.random.split(self.rng)
+        actor_freq = self.config.get('actor_freq', 1)
+        do_actor = (self.network.step % actor_freq) == 0
+        actor_weight = jnp.where(do_actor, 1.0, 0.0)
 
         def loss_fn(grad_params):
-            return self.total_loss(batch, grad_params, rng=rng)
+            return self.total_loss(batch, grad_params, rng=rng, actor_weight=actor_weight)
 
         new_network, info = self.network.apply_loss_fn(loss_fn=loss_fn)
-        self.target_update(new_network, 'critic')
-        self.target_update(new_network, 'actor')
+        tau_eff = jnp.where(do_actor, self.config['tau'], 0.0)
+        self.target_update(new_network, 'critic', tau=tau_eff)
+        self.target_update(new_network, 'actor', tau=tau_eff)
 
         return self.replace(network=new_network, rng=new_rng), info
 
@@ -134,6 +142,8 @@ class ReBRACAgent(flax.struct.PyTreeNode):
         ex_goals = example_batch.get('actor_goals', None)
         action_dim = ex_actions.shape[-1]
 
+        actor_ln = config['layer_norm'] if config.get('actor_layer_norm', None) is None else config['actor_layer_norm']
+
         critic_def = GCValue(
             hidden_dims=config['value_hidden_dims'],
             layer_norm=config['layer_norm'],
@@ -142,7 +152,7 @@ class ReBRACAgent(flax.struct.PyTreeNode):
         actor_def = GCDeterActor(
             hidden_dims=config['actor_hidden_dims'],
             action_dim=action_dim,
-            layer_norm=config['layer_norm'],
+            layer_norm=actor_ln,
             tanh_squash=True,
         )
 
@@ -165,7 +175,7 @@ class ReBRACAgent(flax.struct.PyTreeNode):
         return cls(rng, network=network, config=flax.core.FrozenDict(**config))
 
 
-def get_config():
+def get_config(preset=''):
     config = ml_collections.ConfigDict(
         dict(
             agent_name='rebrac',
@@ -174,14 +184,27 @@ def get_config():
             actor_hidden_dims=(512, 512, 512),
             value_hidden_dims=(512, 512, 512),
             layer_norm=True,
+            actor_layer_norm=ml_collections.config_dict.placeholder(bool),
             discount=0.99,
             tau=0.005,
             policy_noise=0.2,
             noise_clip=0.5,
             beta_actor=0.03,
             beta_critic=0.001,
+            actor_freq=1,
+            actor_bc_sum=False,
+            clip_target_q=True,
             dataset_class='CDataset',
             gc_negative=True,
         )
     )
+    if preset == 'fql':
+        config.batch_size = 256
+        config.actor_hidden_dims = (512, 512, 512, 512)
+        config.value_hidden_dims = (512, 512, 512, 512)
+        config.layer_norm = True
+        config.actor_layer_norm = False
+        config.actor_freq = 2
+        config.actor_bc_sum = True
+        config.clip_target_q = False
     return config

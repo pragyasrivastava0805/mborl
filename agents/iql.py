@@ -191,10 +191,11 @@ class IQLAgent(flax.struct.PyTreeNode):
             layer_norm=config['layer_norm'],
             num_ensembles=2,
         )
+        actor_ln = config['layer_norm'] if config.get('actor_layer_norm', None) is None else config['actor_layer_norm']
         actor_def = GCActor(
             hidden_dims=config['actor_hidden_dims'],
             action_dim=action_dim,
-            layer_norm=config['layer_norm'],
+            layer_norm=actor_ln,
             state_dependent_std=False,
             const_std=config['const_std'],
         )
@@ -219,7 +220,7 @@ class IQLAgent(flax.struct.PyTreeNode):
         return cls(rng, network=network, config=flax.core.FrozenDict(**config))
 
 
-def get_config():
+def get_config(preset=''):
     config = ml_collections.ConfigDict(
         dict(
             agent_name='iql',
@@ -228,6 +229,7 @@ def get_config():
             actor_hidden_dims=(512, 512, 512),
             value_hidden_dims=(512, 512, 512),
             layer_norm=True,
+            actor_layer_norm=ml_collections.config_dict.placeholder(bool),
             discount=0.99,
             tau=0.005,
             expectile=0.9,
@@ -237,4 +239,20 @@ def get_config():
             dataset_class='CDataset',
         )
     )
+    if preset == 'fql':
+        config.batch_size = 256
+        config.actor_hidden_dims = (512, 512, 512, 512)
+        config.value_hidden_dims = (512, 512, 512, 512)
+        config.layer_norm = True
+        config.actor_layer_norm = False
+        config.actor_loss = 'awr'
+        config.alpha = 10.0
+    elif preset == 'fql_manip':
+        config.batch_size = 256
+        config.actor_hidden_dims = (256, 256, 256, 256)
+        config.value_hidden_dims = (256, 256, 256, 256)
+        config.layer_norm = True
+        config.actor_layer_norm = False
+        config.actor_loss = 'awr'
+        config.alpha = 10.0
     return config

@@ -1,4 +1,5 @@
 # Baselines (Model-free)
+from agents.bc import BCAgent
 from agents.iql import IQLAgent
 from agents.cql import CQLAgent
 from agents.rebrac import ReBRACAgent
@@ -40,6 +41,7 @@ from agents.mbfql import MBFQLAgent
 from agents.model_ac import ACModelAgent
 
 agents = dict(
+    bc=BCAgent,
     iql=IQLAgent,
     cql=CQLAgent,
     rebrac=ReBRACAgent,
