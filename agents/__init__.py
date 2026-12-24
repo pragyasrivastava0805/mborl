@@ -3,6 +3,8 @@ from agents.bc import BCAgent
 from agents.iql import IQLAgent
 from agents.cql import CQLAgent
 from agents.rebrac import ReBRACAgent
+from agents.fql import FQLAgent
+from agents.ifql import IFQLAgent
 from agents.nstep_iql import NStepIQLAgent
 from agents.gciql import GCIQLAgent
 from agents.qrl import QRLAgent
@@ -45,6 +47,8 @@ agents = dict(
     iql=IQLAgent,
     cql=CQLAgent,
     rebrac=ReBRACAgent,
+    fql=FQLAgent,
+    ifql=IFQLAgent,
     nstep_iql=NStepIQLAgent,
     gciql=GCIQLAgent,
     qrl=QRLAgent,
