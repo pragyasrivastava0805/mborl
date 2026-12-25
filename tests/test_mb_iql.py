@@ -109,7 +109,7 @@ def test_forward_and_reverse_end_to_end():
         cfg['value_hidden_dims'] = (32,)
         cfg['dynamics_hidden_dims'] = (32,)
         cfg['rcfm_hidden_dims'] = (32,)
-        cfg['rcfm_teacher_steps'] = 2
+        cfg['dynamics_flow_steps'] = 2
         cfg['behavior_flow_steps'] = 2
         cfg['rollout_chunk'] = 8
         cfg['batch_size'] = 12
@@ -122,10 +122,7 @@ def test_forward_and_reverse_end_to_end():
         agent = MBIQLAgent.create(42, ex, cfg)
         agent, m_info = agent.update_model(batch)
         assert np.isfinite(float(m_info['dynamics/loss']))
-        if dyn_type == 'rcfm':
-            d_opt = agent.init_distill_opt()
-            agent, d_opt, d_info = agent.distill_step(d_opt, batch)
-            assert np.isfinite(float(d_info['dynamics/distill_loss']))
+        assert not hasattr(agent, 'distill_step')
         agent, h_info = agent.select_elites(batch)
         assert agent.elites.shape == (2,)
 

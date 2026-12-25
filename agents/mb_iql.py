@@ -3,11 +3,18 @@
 Built directly on top of canonical OGBench `IQLAgent` (`agents/iql.py`) so Base IQL vs.
 Model-Based IQL share 100% identical critic, value, and actor architectures and updates.
 
-Rollout procedure (symmetric forward and reverse):
+World model (symmetric forward and reverse, pure flow matching without distillation):
+  - Dynamics: Residual conditional flow-matching ensemble (`ResidualFlowEnsemble`) on
+    standardized state deltas, integrated with Euler ODE steps (`dynamics_flow_steps=10`).
+  - Rollout policy: Conditional flow-matching behavior policy (`ActorVectorField`),
+    integrated with Euler ODE steps (`behavior_flow_steps=10`).
+  - Reward and terminal mask heads: MLP heads trained in forward transition orientation.
+
+Rollout procedure:
   - Forward (`direction='forward'`):
       1. Sample start states s_0 uniformly from the offline dataset D.
       2. Roll out K candidate H-step trajectories eta^(k) = (s_0, a_0, r_0, ..., s_H)
-         using the learned forward dynamics model and proposal policy.
+         using the forward flow dynamics model and forward flow rollout policy.
       3. Score each candidate trajectory with the exact trajectory advantage:
            U^pi(eta) = sum_{t=0}^{H-1} gamma^t (prod_{j<t} m_j) r_t
                        + gamma^H (prod_{j<H} m_j) V^pi(s_H) - V^pi(s_0).
@@ -15,9 +22,9 @@ Rollout procedure (symmetric forward and reverse):
          and add its valid transitions to the model buffer.
   - Reverse (`direction='reverse'`):
       Identical, except end states s_H are sampled uniformly from D and K candidate
-      H-step trajectories are rolled backward from s_H using the reverse dynamics model
-      and reverse behavior policy, ordered chronologically (s_0, ..., s_H), scored with
-      the exact same U^pi(eta), and resampled with softmax(U^pi(eta) / tau).
+      H-step trajectories are rolled backward from s_H using the reverse flow dynamics
+      model and reverse flow rollout policy, ordered chronologically (s_0, ..., s_H),
+      scored with the exact same U^pi(eta), and resampled with softmax(U^pi(eta) / tau).
 
 Training batches mix fraction `f = model_data_fraction` synthetic transitions with
 fraction `1 - f` real transitions inside canonical IQL updates.
@@ -36,24 +43,21 @@ import optax
 
 from agents.combo import build_model_tx
 from agents.iql import IQLAgent
-from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
+from utils.flax_utils import ModuleDict, TrainState
 from utils.networks import (
     ActorVectorField,
     Dynamics,
     GCActor,
     GCValue,
-    OneStepFlowEnsemble,
     ResidualFlowEnsemble,
-    rcfm_distill_loss,
+    rcfm_euler_z,
     rcfm_flow_loss,
-    rcfm_member_mse,
-    rcfm_sample_all,
     sinusoidal_time_emb,
 )
 
 
 def _sample_behavior_action(model, obs, goals, config, rng):
-    """Sample a clipped action from the learned (forward or reverse) behavior policy."""
+    """Sample a clipped action from the learned (forward or reverse) rollout policy."""
     if config['behavior_type'] == 'flow':
         n_steps = int(config['behavior_flow_steps'])
         half_dim = int(config['behavior_time_half_dim'])
@@ -73,34 +77,24 @@ def _sample_behavior_action(model, obs, goals, config, rng):
     return jnp.clip(dist.sample(seed=rng), -1.0, 1.0)
 
 
-def _sample_next_state(model, elites, s_in, actions, config, rng):
-    """Sample one predicted state per element from a uniformly chosen elite dynamics member."""
-    dyn_rng, elite_rng = jax.random.split(rng)
+def _sample_all_dynamics(model, s_in, actions, config, rng):
+    """Sample predicted target states from all ensemble members; shape (E, *batch, D)."""
     if config['dynamics_type'] == 'rcfm':
         sign = 1.0 if config['direction'] == 'forward' else -1.0
         dm = sign * jnp.asarray(config['delta_mean'], dtype=jnp.float32)
         ds = jnp.asarray(config['delta_std'], dtype=jnp.float32)
-        all_preds = rcfm_sample_all(
-            model,
-            'dynamics',
-            'dynamics_1step',
-            s_in,
-            actions,
-            dm,
-            ds,
-            config['num_dynamics'],
-            config['rcfm_sample_mode'],
-            config['rcfm_ode_steps'],
-            dyn_rng,
-        )  # (E, *batch, D)
-    else:
-        dist = model.select('dynamics')(s_in, actions)
-        all_preds = dist.sample(seed=dyn_rng)  # (E, *batch, D)
+        x0 = jax.random.normal(rng, (config['num_dynamics'],) + s_in.shape)
+        z = rcfm_euler_z(model.select('dynamics'), s_in, actions, x0, int(config['dynamics_flow_steps']))
+        return s_in[None] + dm + ds * z
+    return model.select('dynamics')(s_in, actions).sample(seed=rng)
 
-    batch_shape = s_in.shape[:-1]
-    chosen = elites[jax.random.randint(elite_rng, batch_shape, 0, elites.shape[0])]
-    gather_idx = chosen[None, ..., None]
-    return jnp.take_along_axis(all_preds, gather_idx, axis=0)[0]
+
+def _sample_next_state(model, elites, s_in, actions, config, rng):
+    """Sample one predicted state per element from a uniformly chosen elite dynamics member."""
+    dyn_rng, elite_rng = jax.random.split(rng)
+    all_preds = _sample_all_dynamics(model, s_in, actions, config, dyn_rng)  # (E, *batch, D)
+    chosen = elites[jax.random.randint(elite_rng, s_in.shape[:-1], 0, elites.shape[0])]
+    return jnp.take_along_axis(all_preds, chosen[None, ..., None], axis=0)[0]
 
 
 def _predict_reward_and_mask(model, obs, goals, actions, config):
@@ -130,7 +124,6 @@ def compute_trajectory_weight(s0, sH, rewards, masks, v_fn, discount):
     """
     H = rewards.shape[0]
     ones = jnp.ones((1,) + masks.shape[1:], dtype=jnp.float32)
-    # Alive probability strictly before step t: prod_{j < t} m_j.
     alive_before = jnp.concatenate([ones, jnp.cumprod(masks[:-1], axis=0)], axis=0)  # (H, B, K)
     alive_after_H = alive_before[-1] * masks[-1]  # (B, K)
 
@@ -141,7 +134,7 @@ def compute_trajectory_weight(s0, sH, rewards, masks, v_fn, discount):
 
 
 class MBIQLAgent(IQLAgent):
-    """Canonical IQL paired with symmetric forward or reverse trajectory-weighted rollouts."""
+    """Canonical IQL paired with symmetric forward or reverse trajectory-weighted flow rollouts."""
 
     model: Any = None
     elites: Any = None
@@ -168,7 +161,7 @@ class MBIQLAgent(IQLAgent):
         shared_keys = [k for k in fake_batch if k in real_batch]
         return {k: jnp.concatenate([real_batch[k], fake_batch[k]], axis=0) for k in shared_keys}
 
-    # --- World model training (symmetric forward or reverse) ---
+    # --- World model training (pure flow matching, symmetric forward or reverse) ---
 
     def _model_io(self, batch):
         """Return (s_in, s_tgt) according to direction ('forward' vs 'reverse')."""
@@ -244,73 +237,21 @@ class MBIQLAgent(IQLAgent):
         )
         return self.replace(model=new_model, rng=new_rng), info
 
-    def _distill_tx(self):
-        return optax.chain(
-            optax.clip_by_global_norm(self.config['rcfm_grad_clip']),
-            optax.adam(learning_rate=self.config['rcfm_lr']),
-        )
-
-    def init_distill_opt(self):
-        return self._distill_tx().init(self.model.params['modules_dynamics_1step'])
-
-    @jax.jit
-    def distill_step(self, d_opt_state, batch):
-        new_rng, rng = jax.random.split(self.rng)
-        s_in, _ = self._model_io(batch)
-        actions = batch['actions']
-
-        def loss_fn(student_params):
-            params = dict(self.model.params)
-            params['modules_dynamics_1step'] = student_params
-            return rcfm_distill_loss(
-                self.model.select('dynamics'),
-                self.model.select('dynamics_1step'),
-                s_in,
-                actions,
-                self.config['num_dynamics'],
-                self.config['rcfm_teacher_steps'],
-                rng,
-                params=params,
-            )
-
-        loss, grads = jax.value_and_grad(loss_fn)(self.model.params['modules_dynamics_1step'])
-        updates, new_opt_state = self._distill_tx().update(
-            grads, d_opt_state, self.model.params['modules_dynamics_1step']
-        )
-        new_params = dict(self.model.params)
-        new_params['modules_dynamics_1step'] = optax.apply_updates(
-            self.model.params['modules_dynamics_1step'], updates
-        )
-        new_model = self.model.replace(params=new_params)
-        return self.replace(model=new_model, rng=new_rng), new_opt_state, {'dynamics/distill_loss': loss}
-
     @jax.jit
     def select_elites(self, batch):
         s_in, s_tgt = self._model_io(batch)
         new_rng, rng = jax.random.split(self.rng)
         if self.config['dynamics_type'] == 'rcfm':
-            sign = 1.0 if self.config['direction'] == 'forward' else -1.0
-            dm = sign * jnp.asarray(self.config['delta_mean'], dtype=jnp.float32)
-            ds = jnp.asarray(self.config['delta_std'], dtype=jnp.float32)
-            mse = rcfm_member_mse(
-                self.model,
-                'dynamics',
-                'dynamics_1step',
-                s_in,
-                batch['actions'],
-                s_tgt,
-                dm,
-                ds,
-                self.config['num_dynamics'],
-                self.config['rcfm_sample_mode'],
-                self.config['rcfm_ode_steps'],
-                rng,
-            )
+            keys = jax.random.split(rng, 16)
+            samples = jax.vmap(
+                lambda k: _sample_all_dynamics(self.model, s_in, batch['actions'], self.config, k)
+            )(keys)
+            mean_pred = samples.mean(axis=0)
+            mse = jnp.square(mean_pred - s_tgt[None]).mean(axis=(1, 2))
         else:
             dist = self.model.select('dynamics')(s_in, batch['actions'])
             mse = jnp.square(dist.mean() - s_tgt[None]).mean(axis=(1, 2))
-        order = jnp.argsort(mse)
-        elites = order[: self.config['num_elites']]
+        elites = jnp.argsort(mse)[: self.config['num_elites']]
         info = {
             'holdout/mse_all': mse.mean(),
             'holdout/elite_mse': mse[elites].mean(),
@@ -366,13 +307,13 @@ class MBIQLAgent(IQLAgent):
         # Sample one trajectory k* per anchor with probability softmax(U^pi(eta) / tau).
         tau = float(self.config['weight_temperature'])
         if self.config['weight_mode'] == 'argmax' or tau <= 0.0:
-            k_star = jnp.argmax(u_pi, axis=-1)  # (B,)
+            k_star = jnp.argmax(u_pi, axis=-1)
         elif self.config['weight_mode'] == 'uniform':
             k_star = jax.random.randint(sample_rng, (B,), 0, K)
         else:
             logits = u_pi / tau
             logits = logits - jnp.max(logits, axis=-1, keepdims=True)
-            k_star = jax.random.categorical(sample_rng, logits, axis=-1)  # (B,)
+            k_star = jax.random.categorical(sample_rng, logits, axis=-1)
 
         b_idx = jnp.arange(B)
         # Store each anchor's H chronological steps contiguously: (B, H, ...) -> (B * H, ...).
@@ -404,10 +345,9 @@ class MBIQLAgent(IQLAgent):
         v_goals = np.asarray(batch['value_goals']) if 'value_goals' in batch else None
         a_goals = np.asarray(batch['actor_goals']) if 'actor_goals' in batch else None
         chunk = int(self.config['rollout_chunk'])
-        n = len(anchors)
         parts = []
-        for start in range(0, n, chunk):
-            end = min(start + chunk, n)
+        for start in range(0, len(anchors), chunk):
+            end = min(start + chunk, len(anchors))
             rng, chunk_rng = jax.random.split(rng)
             vg = None if v_goals is None else v_goals[start:end]
             ag = None if a_goals is None else a_goals[start:end]
@@ -485,21 +425,10 @@ class MBIQLAgent(IQLAgent):
                 layer_norm=config['rcfm_layer_norm'],
                 time_half_dim=config['rcfm_time_half_dim'],
             )
-            dyn_1step_def = OneStepFlowEnsemble(
-                hidden_dims=config['rcfm_hidden_dims'],
-                output_dim=ob_dim,
-                num_ensembles=config['num_dynamics'],
-                layer_norm=config['rcfm_layer_norm'],
-            )
             ex_x = jnp.zeros((config['num_dynamics'],) + ex_obs.shape, dtype=jnp.float32)
             ex_t = jnp.zeros((config['num_dynamics'],) + ex_obs.shape[:-1] + (1,), dtype=jnp.float32)
             model_info['dynamics'] = (dyn_def, (ex_obs, ex_act, ex_x, ex_t))
-            model_info['dynamics_1step'] = (dyn_1step_def, (ex_obs, ex_act, ex_x))
-            model_tx = build_model_tx(
-                config,
-                rcfm_keys=('modules_dynamics',),
-                frozen_keys=('modules_dynamics_1step',),
-            )
+            model_tx = build_model_tx(config, rcfm_keys=('modules_dynamics',))
         elif config['dynamics_type'] == 'gaussian':
             dyn_def = Dynamics(
                 hidden_dims=config['dynamics_hidden_dims'],
@@ -557,10 +486,11 @@ def get_config():
             rollout_chunk=4096,
             clip_model_reward=True,
             gc_negative=True,
-            # --- World model (RCFM-1s ensemble + flow/Gaussian behavior policy) ---
-            dynamics_type='rcfm',          # 'rcfm' or 'gaussian'
+            # --- Flow world model (pure ODE flow dynamics + flow rollout policy, no distillation) ---
+            dynamics_type='rcfm',          # 'rcfm' (flow matching) or 'gaussian'
+            dynamics_flow_steps=10,        # Euler ODE steps per transition
             behavior_type='flow',          # 'flow' or 'gaussian'
-            behavior_flow_steps=10,
+            behavior_flow_steps=10,        # Euler ODE steps per rollout action
             behavior_time_half_dim=16,
             dynamics_hidden_dims=(512, 512, 512),
             model_layer_norm=True,
@@ -574,10 +504,6 @@ def get_config():
             rcfm_lr=3e-4,
             rcfm_grad_clip=10.0,
             rcfm_time_half_dim=16,
-            rcfm_teacher_steps=10,
-            rcfm_distill_steps=25000,
-            rcfm_sample_mode='1step',
-            rcfm_ode_steps=5,
             delta_mean=(),
             delta_std=(),
             ob_dim=ml_collections.config_dict.placeholder(int),
