@@ -1,6 +1,6 @@
 # OGBench `stitch-v0` 15-Baseline Suite Results (`baselines` Branch)
 
-> **Note:** This table is the earlier Nov 9 archive. For the canonical 1M-step 5-seed offline RL baselines (**BC, IQL, ReBRAC, CQL**), see [`FINAL_4BASELINES_5SEED_STITCH.md`](FINAL_4BASELINES_5SEED_STITCH.md) and [`RESULTS_1M_SUMMARY.md`](RESULTS_1M_SUMMARY.md).
+> **Note:** This table is the earlier Nov 9 archive. For the canonical 5-seed offline RL baselines (**CQL, IQL, ReBRAC, FQL, IDQL, BC**), see [`FINAL_6BASELINES_5SEED_STITCH.md`](FINAL_6BASELINES_5SEED_STITCH.md) and [`RESULTS_1M_SUMMARY.md`](RESULTS_1M_SUMMARY.md).
 
 All 15 model-based, model-free, same-episode multi-step, goal-conditioned, and hierarchical baselines evaluated across all 5 OGBench `stitch-v0` environments × 5 evaluation tasks (`task1..task5` = 25 tasks) × 5 seeds (`0..4` = `1,875` total seed-task evaluations).
 

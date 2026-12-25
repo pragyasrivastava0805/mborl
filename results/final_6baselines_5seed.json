@@ -1,0 +1,2591 @@
+{
+  "summary": {
+    "CQL": {
+      "pointmaze-medium-stitch": {
+        "label": "PointMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 98.84,
+        "l3_std": 1.68,
+        "pk_mean": 100.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          100.0,
+          98.6667,
+          96.0,
+          100.0,
+          99.5556
+        ],
+        "pk_per_seed": [
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_fc_scale": 0.01,
+          "actor_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "actor_lr": 0.0001,
+          "actor_q_agg": "mean",
+          "agent_name": "cql",
+          "alpha_lr": 0.0003,
+          "backup_entropy": false,
+          "batch_size": 1024,
+          "beta": 1.0,
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "gc_negative": true,
+          "layer_norm": true,
+          "num_qs": 2,
+          "num_samples": 10,
+          "q_agg": "min",
+          "state_dependent_std": true,
+          "tanh_squash": true,
+          "target_entropy": null,
+          "target_entropy_multiplier": 0.5,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ]
+        }
+      },
+      "pointmaze-large-stitch": {
+        "label": "PointMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 38.67,
+        "l3_std": 2.98,
+        "pk_mean": 59.47,
+        "pk_std": 1.19,
+        "l3_per_seed": [
+          40.0,
+          40.0,
+          40.0,
+          33.3333,
+          40.0
+        ],
+        "pk_per_seed": [
+          60.0,
+          60.0,
+          57.3333,
+          60.0,
+          60.0
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_fc_scale": 0.01,
+          "actor_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "actor_lr": 0.0001,
+          "actor_q_agg": "mean",
+          "agent_name": "cql",
+          "alpha_lr": 0.0003,
+          "backup_entropy": false,
+          "batch_size": 1024,
+          "beta": 0.1,
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "gc_negative": true,
+          "layer_norm": true,
+          "num_qs": 2,
+          "num_samples": 10,
+          "q_agg": "min",
+          "state_dependent_std": true,
+          "tanh_squash": true,
+          "target_entropy": null,
+          "target_entropy_multiplier": 0.5,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ]
+        }
+      },
+      "antmaze-medium-stitch": {
+        "label": "AntMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 92.27,
+        "l3_std": 2.89,
+        "pk_mean": 98.13,
+        "pk_std": 1.52,
+        "l3_per_seed": [
+          88.8889,
+          94.2222,
+          96.0,
+          92.0,
+          90.2222
+        ],
+        "pk_per_seed": [
+          97.3333,
+          98.6667,
+          100.0,
+          96.0,
+          98.6667
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_fc_scale": 0.01,
+          "actor_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "actor_lr": 0.0001,
+          "actor_q_agg": "mean",
+          "agent_name": "cql",
+          "alpha_lr": 0.0003,
+          "backup_entropy": false,
+          "batch_size": 1024,
+          "beta": 0.3,
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "gc_negative": true,
+          "layer_norm": true,
+          "num_qs": 2,
+          "num_samples": 10,
+          "q_agg": "min",
+          "state_dependent_std": true,
+          "tanh_squash": true,
+          "target_entropy": null,
+          "target_entropy_multiplier": 0.5,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ]
+        }
+      },
+      "antmaze-large-stitch": {
+        "label": "AntMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 72.53,
+        "l3_std": 3.33,
+        "pk_mean": 88.8,
+        "pk_std": 5.38,
+        "l3_per_seed": [
+          70.6667,
+          71.1111,
+          68.8889,
+          75.1111,
+          76.8889
+        ],
+        "pk_per_seed": [
+          82.6667,
+          94.6667,
+          84.0,
+          89.3333,
+          93.3333
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_fc_scale": 0.01,
+          "actor_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "actor_lr": 0.0001,
+          "actor_q_agg": "mean",
+          "agent_name": "cql",
+          "alpha_lr": 0.0003,
+          "backup_entropy": false,
+          "batch_size": 1024,
+          "beta": 0.3,
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "gc_negative": true,
+          "layer_norm": true,
+          "num_qs": 2,
+          "num_samples": 10,
+          "q_agg": "min",
+          "state_dependent_std": true,
+          "tanh_squash": true,
+          "target_entropy": null,
+          "target_entropy_multiplier": 0.5,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ]
+        }
+      },
+      "humanoidmaze-medium-stitch": {
+        "label": "HumanoidMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 2.93,
+        "l3_std": 1.62,
+        "pk_mean": 8.27,
+        "pk_std": 2.39,
+        "l3_per_seed": [
+          4.8889,
+          0.8889,
+          1.7778,
+          3.1111,
+          4.0
+        ],
+        "pk_per_seed": [
+          10.6667,
+          6.6667,
+          5.3333,
+          10.6667,
+          8.0
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_fc_scale": 0.01,
+          "actor_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "actor_lr": 0.0001,
+          "actor_q_agg": "mean",
+          "agent_name": "cql",
+          "alpha_lr": 0.0003,
+          "backup_entropy": false,
+          "batch_size": 1024,
+          "beta": 1.0,
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "gc_negative": true,
+          "layer_norm": true,
+          "num_qs": 2,
+          "num_samples": 10,
+          "q_agg": "min",
+          "state_dependent_std": true,
+          "tanh_squash": true,
+          "target_entropy": null,
+          "target_entropy_multiplier": 0.5,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            1024,
+            1024,
+            1024,
+            1024
+          ]
+        }
+      },
+      "ALL-25": {
+        "label": "ALL-25 Stitch Mean",
+        "n_seeds": 5,
+        "n_runs": 125,
+        "l3_mean": 61.05,
+        "l3_std": 0.63,
+        "pk_mean": 70.93,
+        "pk_std": 1.18,
+        "l3_per_seed": [
+          60.8889,
+          60.9778,
+          60.5333,
+          60.7111,
+          62.1333
+        ],
+        "pk_per_seed": [
+          70.1333,
+          72.0,
+          69.3333,
+          71.2,
+          72.0
+        ]
+      }
+    },
+    "IQL": {
+      "pointmaze-medium-stitch": {
+        "label": "PointMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 85.96,
+        "l3_std": 1.71,
+        "pk_mean": 100.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          84.4444,
+          87.1111,
+          84.0,
+          86.2222,
+          88.0
+        ],
+        "pk_per_seed": [
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "actor_loss": "awr",
+          "agent_name": "iql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "expectile": 0.9,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "pointmaze-large-stitch": {
+        "label": "PointMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 75.47,
+        "l3_std": 12.75,
+        "pk_mean": 97.33,
+        "pk_std": 2.11,
+        "l3_per_seed": [
+          65.7778,
+          58.2222,
+          87.1111,
+          84.8889,
+          81.3333
+        ],
+        "pk_per_seed": [
+          96.0,
+          98.6667,
+          97.3333,
+          100.0,
+          94.6667
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "actor_loss": "awr",
+          "agent_name": "iql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "expectile": 0.9,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "antmaze-medium-stitch": {
+        "label": "AntMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 62.84,
+        "l3_std": 4.96,
+        "pk_mean": 92.53,
+        "pk_std": 3.84,
+        "l3_per_seed": [
+          63.1111,
+          55.5556,
+          65.3333,
+          61.3333,
+          68.8889
+        ],
+        "pk_per_seed": [
+          93.3333,
+          93.3333,
+          86.6667,
+          92.0,
+          97.3333
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "actor_loss": "awr",
+          "agent_name": "iql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "expectile": 0.9,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "antmaze-large-stitch": {
+        "label": "AntMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 20.09,
+        "l3_std": 5.35,
+        "pk_mean": 49.07,
+        "pk_std": 1.74,
+        "l3_per_seed": [
+          28.0,
+          15.1111,
+          17.3333,
+          23.1111,
+          16.8889
+        ],
+        "pk_per_seed": [
+          48.0,
+          50.6667,
+          49.3333,
+          46.6667,
+          50.6667
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "actor_loss": "awr",
+          "agent_name": "iql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "expectile": 0.9,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "humanoidmaze-medium-stitch": {
+        "label": "HumanoidMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 26.84,
+        "l3_std": 4.67,
+        "pk_mean": 41.6,
+        "pk_std": 3.45,
+        "l3_per_seed": [
+          21.7778,
+          32.4444,
+          31.1111,
+          24.8889,
+          24.0
+        ],
+        "pk_per_seed": [
+          40.0,
+          45.3333,
+          45.3333,
+          38.6667,
+          38.6667
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "actor_loss": "awr",
+          "agent_name": "iql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.995,
+          "expectile": 0.9,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "ALL-25": {
+        "label": "ALL-25 Stitch Mean",
+        "n_seeds": 5,
+        "n_runs": 125,
+        "l3_mean": 54.24,
+        "l3_std": 3.03,
+        "pk_mean": 76.11,
+        "pk_std": 0.9,
+        "l3_per_seed": [
+          52.6222,
+          49.6889,
+          56.9778,
+          56.0889,
+          55.8222
+        ],
+        "pk_per_seed": [
+          75.4667,
+          77.6,
+          75.7333,
+          75.4667,
+          76.2667
+        ]
+      }
+    },
+    "ReBRAC": {
+      "pointmaze-medium-stitch": {
+        "label": "PointMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 28.36,
+        "l3_std": 8.97,
+        "pk_mean": 55.73,
+        "pk_std": 7.97,
+        "l3_per_seed": [
+          28.4444,
+          34.6667,
+          38.2222,
+          25.3333,
+          15.1111
+        ],
+        "pk_per_seed": [
+          68.0,
+          57.3333,
+          48.0,
+          56.0,
+          49.3333
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "rebrac",
+          "batch_size": 1024,
+          "beta_actor": 0.03,
+          "beta_critic": 0.001,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "gc_negative": true,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "noise_clip": 0.5,
+          "policy_noise": 0.2,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "pointmaze-large-stitch": {
+        "label": "PointMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "rebrac",
+          "batch_size": 1024,
+          "beta_actor": 0.03,
+          "beta_critic": 0.001,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "gc_negative": true,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "noise_clip": 0.5,
+          "policy_noise": 0.2,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "antmaze-medium-stitch": {
+        "label": "AntMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 98.76,
+        "l3_std": 0.91,
+        "pk_mean": 100.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          99.1111,
+          97.7778,
+          99.5556,
+          99.5556,
+          97.7778
+        ],
+        "pk_per_seed": [
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        "hyperparameters": {
+          "actor_bc_sum": true,
+          "actor_freq": 2,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "rebrac",
+          "batch_size": 256,
+          "beta_actor": 0.01,
+          "beta_critic": 0.01,
+          "clip_target_q": false,
+          "dataset_class": "CDataset",
+          "discount": 0.995,
+          "gc_negative": true,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "noise_clip": 0.5,
+          "policy_noise": 0.2,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "antmaze-large-stitch": {
+        "label": "AntMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 84.62,
+        "l3_std": 1.71,
+        "pk_mean": 97.33,
+        "pk_std": 1.63,
+        "l3_per_seed": [
+          82.6667,
+          85.3333,
+          84.4444,
+          83.5556,
+          87.1111
+        ],
+        "pk_per_seed": [
+          97.3333,
+          97.3333,
+          98.6667,
+          98.6667,
+          94.6667
+        ],
+        "hyperparameters": {
+          "actor_bc_sum": true,
+          "actor_freq": 2,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "rebrac",
+          "batch_size": 256,
+          "beta_actor": 0.003,
+          "beta_critic": 0.01,
+          "clip_target_q": false,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "gc_negative": true,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "noise_clip": 0.5,
+          "policy_noise": 0.2,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "humanoidmaze-medium-stitch": {
+        "label": "HumanoidMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 38.31,
+        "l3_std": 9.47,
+        "pk_mean": 65.6,
+        "pk_std": 8.51,
+        "l3_per_seed": [
+          35.5556,
+          31.1111,
+          54.2222,
+          31.5556,
+          39.1111
+        ],
+        "pk_per_seed": [
+          68.0,
+          61.3333,
+          78.6667,
+          56.0,
+          64.0
+        ],
+        "hyperparameters": {
+          "actor_bc_sum": true,
+          "actor_freq": 2,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "rebrac",
+          "batch_size": 256,
+          "beta_actor": 0.01,
+          "beta_critic": 0.01,
+          "clip_target_q": false,
+          "dataset_class": "CDataset",
+          "discount": 0.999,
+          "gc_negative": true,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "noise_clip": 0.5,
+          "policy_noise": 0.2,
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "ALL-25": {
+        "label": "ALL-25 Stitch Mean",
+        "n_seeds": 5,
+        "n_runs": 125,
+        "l3_mean": 50.01,
+        "l3_std": 3.06,
+        "pk_mean": 63.73,
+        "pk_std": 2.11,
+        "l3_per_seed": [
+          49.1556,
+          49.7778,
+          55.2889,
+          48.0,
+          47.8222
+        ],
+        "pk_per_seed": [
+          66.6667,
+          63.2,
+          65.0667,
+          62.1333,
+          61.6
+        ]
+      }
+    },
+    "FQL": {
+      "pointmaze-medium-stitch": {
+        "label": "PointMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 2.13,
+        "l3_std": 0.66,
+        "pk_mean": 5.87,
+        "pk_std": 1.19,
+        "l3_per_seed": [
+          2.2222,
+          1.3333,
+          2.2222,
+          1.7778,
+          3.1111
+        ],
+        "pk_per_seed": [
+          6.6667,
+          5.3333,
+          6.6667,
+          4.0,
+          6.6667
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "fql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "flow_steps": 10,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "normalize_q_loss": false,
+          "ob_dims": null,
+          "q_agg": "min",
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "pointmaze-large-stitch": {
+        "label": "PointMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "fql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "flow_steps": 10,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "normalize_q_loss": false,
+          "ob_dims": null,
+          "q_agg": "min",
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "antmaze-medium-stitch": {
+        "label": "AntMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 93.87,
+        "l3_std": 1.82,
+        "pk_mean": 99.2,
+        "pk_std": 1.19,
+        "l3_per_seed": [
+          92.8889,
+          94.2222,
+          94.2222,
+          96.4444,
+          91.5556
+        ],
+        "pk_per_seed": [
+          98.6667,
+          100.0,
+          100.0,
+          100.0,
+          97.3333
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "fql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "flow_steps": 10,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "normalize_q_loss": false,
+          "ob_dims": null,
+          "q_agg": "min",
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "antmaze-large-stitch": {
+        "label": "AntMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 28.27,
+        "l3_std": 3.81,
+        "pk_mean": 38.67,
+        "pk_std": 3.27,
+        "l3_per_seed": [
+          25.7778,
+          23.5556,
+          32.8889,
+          31.1111,
+          28.0
+        ],
+        "pk_per_seed": [
+          34.6667,
+          37.3333,
+          41.3333,
+          37.3333,
+          42.6667
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "fql",
+          "alpha": 10.0,
+          "batch_size": 256,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "flow_steps": 10,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "normalize_q_loss": false,
+          "ob_dims": null,
+          "q_agg": "min",
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "humanoidmaze-medium-stitch": {
+        "label": "HumanoidMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 44.62,
+        "l3_std": 3.54,
+        "pk_mean": 62.67,
+        "pk_std": 4.99,
+        "l3_per_seed": [
+          48.0,
+          42.6667,
+          41.3333,
+          48.8889,
+          42.2222
+        ],
+        "pk_per_seed": [
+          64.0,
+          56.0,
+          69.3333,
+          64.0,
+          60.0
+        ],
+        "hyperparameters": {
+          "action_dim": null,
+          "actor_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ],
+          "actor_layer_norm": false,
+          "agent_name": "fql",
+          "alpha": 30.0,
+          "batch_size": 256,
+          "dataset_class": "CDataset",
+          "discount": 0.995,
+          "flow_steps": 10,
+          "layer_norm": true,
+          "lr": 0.0003,
+          "normalize_q_loss": false,
+          "ob_dims": null,
+          "q_agg": "mean",
+          "tau": 0.005,
+          "value_hidden_dims": [
+            512,
+            512,
+            512,
+            512
+          ]
+        }
+      },
+      "ALL-25": {
+        "label": "ALL-25 Stitch Mean",
+        "n_seeds": 5,
+        "n_runs": 125,
+        "l3_mean": 33.78,
+        "l3_std": 1.25,
+        "pk_mean": 41.28,
+        "pk_std": 1.36,
+        "l3_per_seed": [
+          33.7778,
+          32.3556,
+          34.1333,
+          35.6444,
+          32.9778
+        ],
+        "pk_per_seed": [
+          40.8,
+          39.7333,
+          43.4667,
+          41.0667,
+          41.3333
+        ]
+      }
+    },
+    "IDQL": {
+      "pointmaze-medium-stitch": {
+        "label": "PointMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.09,
+        "l3_std": 0.2,
+        "pk_mean": 5.6,
+        "pk_std": 4.26,
+        "l3_per_seed": [
+          0.4444,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          8.0,
+          6.6667,
+          10.6667,
+          2.6667,
+          0.0
+        ],
+        "hyperparameters": {
+          "N": 32,
+          "T": 5,
+          "action_dim": null,
+          "actor_dropout_rate": 0.1,
+          "actor_hidden_dim": 256,
+          "actor_layer_norm": true,
+          "actor_lr": 0.0003,
+          "actor_num_blocks": 3,
+          "actor_steps_per_critic": 2,
+          "actor_tau": 0.001,
+          "agent_name": "idql",
+          "batch_size": 512,
+          "beta_schedule": "vp",
+          "clip_sampler": true,
+          "critic_hidden_dims": [
+            512,
+            512
+          ],
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "ddpm_temperature": 1.0,
+          "decay_steps": 3000000,
+          "discount": 0.99,
+          "expectile": 0.7,
+          "num_qs": 2,
+          "tau": 0.005,
+          "time_dim": 64,
+          "value_hidden_dims": [
+            512,
+            512
+          ],
+          "value_layer_norm": false,
+          "value_lr": 0.0003
+        }
+      },
+      "pointmaze-large-stitch": {
+        "label": "PointMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hyperparameters": {
+          "N": 32,
+          "T": 5,
+          "action_dim": null,
+          "actor_dropout_rate": 0.1,
+          "actor_hidden_dim": 256,
+          "actor_layer_norm": true,
+          "actor_lr": 0.0003,
+          "actor_num_blocks": 3,
+          "actor_steps_per_critic": 2,
+          "actor_tau": 0.001,
+          "agent_name": "idql",
+          "batch_size": 512,
+          "beta_schedule": "vp",
+          "clip_sampler": true,
+          "critic_hidden_dims": [
+            512,
+            512
+          ],
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "ddpm_temperature": 1.0,
+          "decay_steps": 3000000,
+          "discount": 0.99,
+          "expectile": 0.7,
+          "num_qs": 2,
+          "tau": 0.005,
+          "time_dim": 64,
+          "value_hidden_dims": [
+            512,
+            512
+          ],
+          "value_layer_norm": false,
+          "value_lr": 0.0003
+        }
+      },
+      "antmaze-medium-stitch": {
+        "label": "AntMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 19.38,
+        "l3_std": 1.2,
+        "pk_mean": 45.87,
+        "pk_std": 4.86,
+        "l3_per_seed": [
+          20.4444,
+          18.6667,
+          18.6667,
+          20.8889,
+          18.2222
+        ],
+        "pk_per_seed": [
+          40.0,
+          49.3333,
+          48.0,
+          50.6667,
+          41.3333
+        ],
+        "hyperparameters": {
+          "N": 32,
+          "T": 5,
+          "action_dim": null,
+          "actor_dropout_rate": 0.1,
+          "actor_hidden_dim": 256,
+          "actor_layer_norm": true,
+          "actor_lr": 0.0003,
+          "actor_num_blocks": 3,
+          "actor_steps_per_critic": 2,
+          "actor_tau": 0.001,
+          "agent_name": "idql",
+          "batch_size": 512,
+          "beta_schedule": "vp",
+          "clip_sampler": true,
+          "critic_hidden_dims": [
+            512,
+            512
+          ],
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "ddpm_temperature": 1.0,
+          "decay_steps": 3000000,
+          "discount": 0.99,
+          "expectile": 0.7,
+          "num_qs": 2,
+          "tau": 0.005,
+          "time_dim": 64,
+          "value_hidden_dims": [
+            512,
+            512
+          ],
+          "value_layer_norm": false,
+          "value_lr": 0.0003
+        }
+      },
+      "antmaze-large-stitch": {
+        "label": "AntMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 1.07,
+        "l3_std": 1.59,
+        "pk_mean": 3.2,
+        "pk_std": 2.02,
+        "l3_per_seed": [
+          3.5556,
+          0.0,
+          0.0,
+          1.7778,
+          0.0
+        ],
+        "pk_per_seed": [
+          6.6667,
+          1.3333,
+          2.6667,
+          2.6667,
+          2.6667
+        ],
+        "hyperparameters": {
+          "N": 32,
+          "T": 5,
+          "action_dim": null,
+          "actor_dropout_rate": 0.1,
+          "actor_hidden_dim": 256,
+          "actor_layer_norm": true,
+          "actor_lr": 0.0003,
+          "actor_num_blocks": 3,
+          "actor_steps_per_critic": 2,
+          "actor_tau": 0.001,
+          "agent_name": "idql",
+          "batch_size": 512,
+          "beta_schedule": "vp",
+          "clip_sampler": true,
+          "critic_hidden_dims": [
+            512,
+            512
+          ],
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "ddpm_temperature": 1.0,
+          "decay_steps": 3000000,
+          "discount": 0.99,
+          "expectile": 0.7,
+          "num_qs": 2,
+          "tau": 0.005,
+          "time_dim": 64,
+          "value_hidden_dims": [
+            512,
+            512
+          ],
+          "value_layer_norm": false,
+          "value_lr": 0.0003
+        }
+      },
+      "humanoidmaze-medium-stitch": {
+        "label": "HumanoidMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 14.13,
+        "l3_std": 1.61,
+        "pk_mean": 32.8,
+        "pk_std": 4.17,
+        "l3_per_seed": [
+          15.5556,
+          12.8889,
+          14.6667,
+          12.0,
+          15.5556
+        ],
+        "pk_per_seed": [
+          30.6667,
+          37.3333,
+          29.3333,
+          29.3333,
+          37.3333
+        ],
+        "hyperparameters": {
+          "N": 32,
+          "T": 5,
+          "action_dim": null,
+          "actor_dropout_rate": 0.1,
+          "actor_hidden_dim": 256,
+          "actor_layer_norm": true,
+          "actor_lr": 0.0003,
+          "actor_num_blocks": 3,
+          "actor_steps_per_critic": 2,
+          "actor_tau": 0.001,
+          "agent_name": "idql",
+          "batch_size": 512,
+          "beta_schedule": "vp",
+          "clip_sampler": true,
+          "critic_hidden_dims": [
+            512,
+            512
+          ],
+          "critic_lr": 0.0003,
+          "dataset_class": "CDataset",
+          "ddpm_temperature": 1.0,
+          "decay_steps": 3000000,
+          "discount": 0.995,
+          "expectile": 0.7,
+          "num_qs": 2,
+          "tau": 0.005,
+          "time_dim": 64,
+          "value_hidden_dims": [
+            512,
+            512
+          ],
+          "value_layer_norm": false,
+          "value_lr": 0.0003
+        }
+      },
+      "ALL-25": {
+        "label": "ALL-25 Stitch Mean",
+        "n_seeds": 5,
+        "n_runs": 125,
+        "l3_mean": 6.93,
+        "l3_std": 0.64,
+        "pk_mean": 17.49,
+        "pk_std": 1.04,
+        "l3_per_seed": [
+          8.0,
+          6.3111,
+          6.6667,
+          6.9333,
+          6.7556
+        ],
+        "pk_per_seed": [
+          17.0667,
+          18.9333,
+          18.1333,
+          17.0667,
+          16.2667
+        ]
+      }
+    },
+    "BC": {
+      "pointmaze-medium-stitch": {
+        "label": "PointMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "bc",
+          "batch_size": 1024,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "layer_norm": true,
+          "lr": 0.0003
+        }
+      },
+      "pointmaze-large-stitch": {
+        "label": "PointMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0,
+        "l3_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "bc",
+          "batch_size": 1024,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "layer_norm": true,
+          "lr": 0.0003
+        }
+      },
+      "antmaze-medium-stitch": {
+        "label": "AntMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 1.33,
+        "l3_std": 0.7,
+        "pk_mean": 4.8,
+        "pk_std": 1.52,
+        "l3_per_seed": [
+          0.4444,
+          1.7778,
+          1.3333,
+          2.2222,
+          0.8889
+        ],
+        "pk_per_seed": [
+          4.0,
+          6.6667,
+          5.3333,
+          5.3333,
+          2.6667
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "bc",
+          "batch_size": 1024,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "layer_norm": true,
+          "lr": 0.0003
+        }
+      },
+      "antmaze-large-stitch": {
+        "label": "AntMaze-Large-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.27,
+        "pk_std": 0.6,
+        "l3_per_seed": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pk_per_seed": [
+          0.0,
+          0.0,
+          1.3333,
+          0.0,
+          0.0
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "bc",
+          "batch_size": 1024,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "layer_norm": true,
+          "lr": 0.0003
+        }
+      },
+      "humanoidmaze-medium-stitch": {
+        "label": "HumanoidMaze-Medium-Stitch",
+        "n_seeds": 5,
+        "n_runs": 25,
+        "l3_mean": 2.84,
+        "l3_std": 0.97,
+        "pk_mean": 6.93,
+        "pk_std": 1.74,
+        "l3_per_seed": [
+          3.1111,
+          3.1111,
+          4.0,
+          2.6667,
+          1.3333
+        ],
+        "pk_per_seed": [
+          6.6667,
+          5.3333,
+          9.3333,
+          8.0,
+          5.3333
+        ],
+        "hyperparameters": {
+          "actor_hidden_dims": [
+            512,
+            512,
+            512
+          ],
+          "agent_name": "bc",
+          "batch_size": 1024,
+          "const_std": true,
+          "dataset_class": "CDataset",
+          "discount": 0.99,
+          "layer_norm": true,
+          "lr": 0.0003
+        }
+      },
+      "ALL-25": {
+        "label": "ALL-25 Stitch Mean",
+        "n_seeds": 5,
+        "n_runs": 125,
+        "l3_mean": 0.84,
+        "l3_std": 0.26,
+        "pk_mean": 2.4,
+        "pk_std": 0.6,
+        "l3_per_seed": [
+          0.7111,
+          0.9778,
+          1.0667,
+          0.9778,
+          0.4444
+        ],
+        "pk_per_seed": [
+          2.1333,
+          2.4,
+          3.2,
+          2.6667,
+          1.6
+        ]
+      }
+    }
+  },
+  "per_task": {
+    "CQL": {
+      "pointmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 100.0,
+        "l3_std": 0.0,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 94.67,
+        "l3_std": 8.69,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 99.56,
+        "l3_std": 0.99,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 100.0,
+        "l3_std": 0.0,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 100.0,
+        "l3_std": 0.0,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 93.33,
+        "l3_std": 14.91,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 20.0,
+        "l3_std": 29.81,
+        "pk_mean": 97.33,
+        "pk_std": 5.96
+      },
+      "pointmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 80.0,
+        "l3_std": 29.81,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 98.67,
+        "l3_std": 1.99,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 92.44,
+        "l3_std": 6.4,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 99.56,
+        "l3_std": 0.99,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 72.89,
+        "l3_std": 14.61,
+        "pk_mean": 90.67,
+        "pk_std": 7.6
+      },
+      "antmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 97.78,
+        "l3_std": 1.57,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 59.56,
+        "l3_std": 8.66,
+        "pk_mean": 88.0,
+        "pk_std": 16.6
+      },
+      "antmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 51.11,
+        "l3_std": 26.71,
+        "pk_mean": 68.0,
+        "pk_std": 22.8
+      },
+      "antmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 76.0,
+        "l3_std": 20.81,
+        "pk_mean": 92.0,
+        "pk_std": 5.58
+      },
+      "antmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 89.78,
+        "l3_std": 4.04,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 86.22,
+        "l3_std": 5.31,
+        "pk_mean": 96.0,
+        "pk_std": 3.65
+      },
+      "humanoidmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "humanoidmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "humanoidmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 4.0,
+        "l3_std": 0.99,
+        "pk_mean": 16.0,
+        "pk_std": 10.11
+      },
+      "humanoidmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "humanoidmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 10.67,
+        "l3_std": 8.52,
+        "pk_mean": 25.33,
+        "pk_std": 10.95
+      }
+    },
+    "IQL": {
+      "pointmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 72.44,
+        "l3_std": 15.44,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 74.22,
+        "l3_std": 25.75,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 83.11,
+        "l3_std": 8.4,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 100.0,
+        "l3_std": 0.0,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 100.0,
+        "l3_std": 0.0,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 68.89,
+        "l3_std": 31.35,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 58.67,
+        "l3_std": 32.38,
+        "pk_mean": 96.0,
+        "pk_std": 8.94
+      },
+      "pointmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 100.0,
+        "l3_std": 0.0,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 59.11,
+        "l3_std": 22.09,
+        "pk_mean": 92.0,
+        "pk_std": 11.93
+      },
+      "pointmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 90.67,
+        "l3_std": 18.49,
+        "pk_mean": 98.67,
+        "pk_std": 2.98
+      },
+      "antmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 59.11,
+        "l3_std": 17.26,
+        "pk_mean": 96.0,
+        "pk_std": 3.65
+      },
+      "antmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 31.56,
+        "l3_std": 10.82,
+        "pk_mean": 80.0,
+        "pk_std": 10.54
+      },
+      "antmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 82.67,
+        "l3_std": 6.74,
+        "pk_mean": 97.33,
+        "pk_std": 3.65
+      },
+      "antmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 64.0,
+        "l3_std": 11.9,
+        "pk_mean": 89.33,
+        "pk_std": 10.11
+      },
+      "antmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 76.89,
+        "l3_std": 5.58,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 25.78,
+        "l3_std": 8.69,
+        "pk_mean": 54.67,
+        "pk_std": 7.3
+      },
+      "antmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 4.89,
+        "l3_std": 4.55,
+        "pk_mean": 13.33,
+        "pk_std": 9.43
+      },
+      "antmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 44.44,
+        "l3_std": 34.57,
+        "pk_mean": 94.67,
+        "pk_std": 5.58
+      },
+      "antmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 10.67,
+        "l3_std": 6.17,
+        "pk_mean": 21.33,
+        "pk_std": 8.69
+      },
+      "antmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 14.67,
+        "l3_std": 16.45,
+        "pk_mean": 61.33,
+        "pk_std": 8.69
+      },
+      "humanoidmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 27.11,
+        "l3_std": 4.82,
+        "pk_mean": 48.0,
+        "pk_std": 10.95
+      },
+      "humanoidmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 20.89,
+        "l3_std": 12.23,
+        "pk_mean": 42.67,
+        "pk_std": 13.82
+      },
+      "humanoidmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 35.56,
+        "l3_std": 7.2,
+        "pk_mean": 48.0,
+        "pk_std": 7.3
+      },
+      "humanoidmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 0.44,
+        "l3_std": 0.99,
+        "pk_mean": 1.33,
+        "pk_std": 2.98
+      },
+      "humanoidmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 50.22,
+        "l3_std": 10.38,
+        "pk_mean": 68.0,
+        "pk_std": 10.95
+      }
+    },
+    "ReBRAC": {
+      "pointmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 7.11,
+        "l3_std": 9.86,
+        "pk_mean": 20.0,
+        "pk_std": 27.49
+      },
+      "pointmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 31.11,
+        "l3_std": 36.35,
+        "pk_mean": 85.33,
+        "pk_std": 23.29
+      },
+      "pointmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 68.0,
+        "l3_std": 15.44,
+        "pk_mean": 96.0,
+        "pk_std": 5.96
+      },
+      "pointmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 35.56,
+        "l3_std": 15.79,
+        "pk_mean": 77.33,
+        "pk_std": 18.01
+      },
+      "pointmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 99.11,
+        "l3_std": 1.22,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 99.56,
+        "l3_std": 0.99,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 96.0,
+        "l3_std": 3.3,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 99.56,
+        "l3_std": 0.99,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 99.56,
+        "l3_std": 0.99,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 94.22,
+        "l3_std": 3.72,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 66.67,
+        "l3_std": 6.85,
+        "pk_mean": 92.0,
+        "pk_std": 5.58
+      },
+      "antmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 86.22,
+        "l3_std": 4.27,
+        "pk_mean": 96.0,
+        "pk_std": 5.96
+      },
+      "antmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 89.78,
+        "l3_std": 3.72,
+        "pk_mean": 98.67,
+        "pk_std": 2.98
+      },
+      "antmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 86.22,
+        "l3_std": 4.27,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "humanoidmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 21.33,
+        "l3_std": 20.4,
+        "pk_mean": 44.0,
+        "pk_std": 27.33
+      },
+      "humanoidmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 35.56,
+        "l3_std": 21.37,
+        "pk_mean": 69.33,
+        "pk_std": 12.11
+      },
+      "humanoidmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 60.44,
+        "l3_std": 23.7,
+        "pk_mean": 88.0,
+        "pk_std": 9.89
+      },
+      "humanoidmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 57.78,
+        "l3_std": 13.61,
+        "pk_mean": 81.33,
+        "pk_std": 15.2
+      },
+      "humanoidmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 16.44,
+        "l3_std": 10.26,
+        "pk_mean": 45.33,
+        "pk_std": 9.89
+      }
+    },
+    "FQL": {
+      "pointmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 9.33,
+        "l3_std": 2.9,
+        "pk_mean": 20.0,
+        "pk_std": 6.67
+      },
+      "pointmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 1.33,
+        "l3_std": 1.22,
+        "pk_mean": 9.33,
+        "pk_std": 3.65
+      },
+      "pointmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 98.67,
+        "l3_std": 1.22,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 96.0,
+        "l3_std": 3.3,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 84.89,
+        "l3_std": 5.96,
+        "pk_mean": 97.33,
+        "pk_std": 3.65
+      },
+      "antmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 90.67,
+        "l3_std": 4.82,
+        "pk_mean": 98.67,
+        "pk_std": 2.98
+      },
+      "antmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 99.11,
+        "l3_std": 1.22,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 13.33,
+        "l3_std": 5.88,
+        "pk_mean": 30.67,
+        "pk_std": 8.94
+      },
+      "antmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.44,
+        "l3_std": 0.99,
+        "pk_mean": 1.33,
+        "pk_std": 2.98
+      },
+      "antmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 91.56,
+        "l3_std": 3.65,
+        "pk_mean": 100.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 16.89,
+        "l3_std": 5.35,
+        "pk_mean": 30.67,
+        "pk_std": 10.11
+      },
+      "antmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 19.11,
+        "l3_std": 8.83,
+        "pk_mean": 30.67,
+        "pk_std": 11.16
+      },
+      "humanoidmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 19.56,
+        "l3_std": 11.8,
+        "pk_mean": 56.0,
+        "pk_std": 10.11
+      },
+      "humanoidmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 92.89,
+        "l3_std": 5.07,
+        "pk_mean": 98.67,
+        "pk_std": 2.98
+      },
+      "humanoidmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 14.67,
+        "l3_std": 7.47,
+        "pk_mean": 46.67,
+        "pk_std": 17.0
+      },
+      "humanoidmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 1.78,
+        "l3_std": 2.43,
+        "pk_mean": 13.33,
+        "pk_std": 6.67
+      },
+      "humanoidmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 94.22,
+        "l3_std": 6.0,
+        "pk_mean": 98.67,
+        "pk_std": 2.98
+      }
+    },
+    "IDQL": {
+      "pointmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 0.44,
+        "l3_std": 0.99,
+        "pk_mean": 28.0,
+        "pk_std": 21.29
+      },
+      "pointmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 14.22,
+        "l3_std": 8.4,
+        "pk_mean": 92.0,
+        "pk_std": 5.58
+      },
+      "antmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 76.44,
+        "l3_std": 2.53,
+        "pk_mean": 86.67,
+        "pk_std": 4.71
+      },
+      "antmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 4.44,
+        "l3_std": 3.51,
+        "pk_mean": 17.33,
+        "pk_std": 7.6
+      },
+      "antmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 1.78,
+        "l3_std": 2.9,
+        "pk_mean": 33.33,
+        "pk_std": 18.86
+      },
+      "antmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 5.33,
+        "l3_std": 7.95,
+        "pk_mean": 14.67,
+        "pk_std": 10.95
+      },
+      "antmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 1.33,
+        "pk_std": 2.98
+      },
+      "humanoidmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 3.11,
+        "l3_std": 1.22,
+        "pk_mean": 17.33,
+        "pk_std": 3.65
+      },
+      "humanoidmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 7.56,
+        "l3_std": 5.58,
+        "pk_mean": 26.67,
+        "pk_std": 6.67
+      },
+      "humanoidmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 22.67,
+        "l3_std": 4.82,
+        "pk_mean": 57.33,
+        "pk_std": 13.82
+      },
+      "humanoidmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 19.56,
+        "l3_std": 8.81,
+        "pk_mean": 32.0,
+        "pk_std": 12.82
+      },
+      "humanoidmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 17.78,
+        "l3_std": 5.67,
+        "pk_mean": 30.67,
+        "pk_std": 5.96
+      }
+    },
+    "BC": {
+      "pointmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "pointmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 6.22,
+        "l3_std": 3.3,
+        "pk_mean": 14.67,
+        "pk_std": 5.58
+      },
+      "antmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 0.44,
+        "l3_std": 0.99,
+        "pk_mean": 1.33,
+        "pk_std": 2.98
+      },
+      "antmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 8.0,
+        "pk_std": 2.98
+      },
+      "antmaze-large-stitch-singletask-task1-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task3-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 1.33,
+        "pk_std": 2.98
+      },
+      "antmaze-large-stitch-singletask-task4-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "antmaze-large-stitch-singletask-task5-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 0.0,
+        "pk_std": 0.0
+      },
+      "humanoidmaze-medium-stitch-singletask-task1-v0": {
+        "l3_mean": 0.44,
+        "l3_std": 0.99,
+        "pk_mean": 2.67,
+        "pk_std": 3.65
+      },
+      "humanoidmaze-medium-stitch-singletask-task2-v0": {
+        "l3_mean": 0.0,
+        "l3_std": 0.0,
+        "pk_mean": 1.33,
+        "pk_std": 2.98
+      },
+      "humanoidmaze-medium-stitch-singletask-task3-v0": {
+        "l3_mean": 11.56,
+        "l3_std": 2.9,
+        "pk_mean": 20.0,
+        "pk_std": 4.71
+      },
+      "humanoidmaze-medium-stitch-singletask-task4-v0": {
+        "l3_mean": 1.78,
+        "l3_std": 1.86,
+        "pk_mean": 6.67,
+        "pk_std": 4.71
+      },
+      "humanoidmaze-medium-stitch-singletask-task5-v0": {
+        "l3_mean": 0.44,
+        "l3_std": 0.99,
+        "pk_mean": 4.0,
+        "pk_std": 3.65
+      }
+    }
+  }
+}
