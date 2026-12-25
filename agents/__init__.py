@@ -32,6 +32,7 @@ from agents.reverse_morel_rebrac import ReverseMOReLReBRACAgent
 from agents.combo import COMBOAgent
 from agents.combo_reverse_snis import COMBOReverseSNISAgent
 from agents.iql_reverse_snis import IQLReverseSNISAgent
+from agents.mb_iql import MBIQLAgent
 from agents.fmpc import FMPCAgent
 from agents.leq import LEQAgent
 from agents.mobile import MOBILEAgent
@@ -75,6 +76,7 @@ agents = dict(
     combo=COMBOAgent,
     combo_reverse_snis=COMBOReverseSNISAgent,
     iql_reverse_snis=IQLReverseSNISAgent,
+    mb_iql=MBIQLAgent,
     fmpc=FMPCAgent,
     leq=LEQAgent,
     mobile=MOBILEAgent,
