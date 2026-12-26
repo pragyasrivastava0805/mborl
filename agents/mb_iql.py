@@ -127,10 +127,10 @@ def _predict_reward_and_mask(model, obs, goals, actions, config):
     return reward, mask
 
 
-def compute_sampling_logits(u_pi, beta, clip_max=None):
+def compute_sampling_logits(u_pi, beta, clip_max=0.0):
     """Return numerically stable log-probabilities for p_k \propto exp(U^pi / beta) with optional AWR clipping."""
     logits = u_pi / float(beta)
-    if clip_max is not None:
+    if clip_max is not None and float(clip_max) > 0.0:
         # AWR-style clipping: p_k \propto min(exp(U^pi / beta), clip_max)
         logits = jnp.minimum(logits, jnp.log(float(clip_max)))
     return logits - jnp.max(logits, axis=-1, keepdims=True)
@@ -510,7 +510,7 @@ def get_config():
             real_ratio=None,               # Optional override (1 - f) for main_mbpo compatibility
             num_candidates=16,             # K candidate H-step trajectories per uniform anchor
             weight_temperature=1.0,        # Temperature beta in exp(U^pi(eta) / beta)
-            weight_clip_max=None,          # Optional AWR-style max weight clip (e.g. 100.0 -> min(exp(U/beta), 100))
+            weight_clip_max=0.0,           # Optional AWR-style max weight clip (<=0 disables; e.g. 100.0 -> min(exp(U/beta), 100))
             weight_mode='softmax',         # 'softmax' | 'argmax' | 'uniform'
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
             rollout_chunk=1024,
