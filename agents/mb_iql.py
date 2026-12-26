@@ -483,7 +483,7 @@ def get_config():
             weight_temperature=1.0,        # Temperature tau in softmax(U^pi(eta) / tau)
             weight_mode='softmax',         # 'softmax' | 'argmax' | 'uniform'
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
-            rollout_chunk=4096,
+            rollout_chunk=1024,
             clip_model_reward=True,
             gc_negative=True,
             # --- Flow world model (pure ODE flow dynamics + flow rollout policy, no distillation) ---
