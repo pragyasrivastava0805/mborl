@@ -12,7 +12,12 @@ import jax.numpy as jnp
 import numpy as np
 
 from agents.iql import IQLAgent, get_config as get_iql_config
-from agents.mb_iql import MBIQLAgent, compute_trajectory_weight, get_config as get_mb_iql_config
+from agents.mb_iql import (
+    MBIQLAgent,
+    compute_sampling_logits,
+    compute_trajectory_weight,
+    get_config as get_mb_iql_config,
+)
 
 
 def _make_batch(n=16, ob_dim=6, act_dim=2, seed=0):
@@ -152,8 +157,23 @@ def test_forward_and_reverse_end_to_end():
         print(f'PASS: {direction} | {dyn_type} | {beh_type} | H={H} | f={f}')
 
 
+def test_awr_weight_clipping():
+    """Verify AWR-style weight clipping caps extreme outliers exactly as min(exp(U/beta), W_max)."""
+    u = jnp.array([[50.0, 5.0, 0.0], [-1.0, -3.0, -10.0]])
+    # Row 0: both 50.0 and 5.0 exceed log(100)=4.605 -> weights [100, 100, 1] -> p = [100/201, 100/201, 1/201].
+    # Row 1: all < 0 -> no clipping -> exact softmax([-1, -3, -10]).
+    p_clip = jax.nn.softmax(compute_sampling_logits(u, beta=1.0, clip_max=100.0), axis=-1)
+    expected_0 = np.array([100.0, 100.0, 1.0]) / 201.0
+    expected_1 = np.exp(np.array([-1.0, -3.0, -10.0]))
+    expected_1 /= expected_1.sum()
+    np.testing.assert_allclose(np.asarray(p_clip[0]), expected_0, atol=1e-5)
+    np.testing.assert_allclose(np.asarray(p_clip[1]), expected_1, atol=1e-5)
+    print('PASS: test_awr_weight_clipping')
+
+
 if __name__ == '__main__':
     test_compute_trajectory_weight_analytic()
+    test_awr_weight_clipping()
     test_iql_exact_parity()
     test_forward_and_reverse_end_to_end()
     print('ALL MB_IQL TESTS PASSED!')

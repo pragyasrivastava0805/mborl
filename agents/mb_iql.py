@@ -127,6 +127,15 @@ def _predict_reward_and_mask(model, obs, goals, actions, config):
     return reward, mask
 
 
+def compute_sampling_logits(u_pi, beta, clip_max=None):
+    """Return numerically stable log-probabilities for p_k \propto exp(U^pi / beta) with optional AWR clipping."""
+    logits = u_pi / float(beta)
+    if clip_max is not None:
+        # AWR-style clipping: p_k \propto min(exp(U^pi / beta), clip_max)
+        logits = jnp.minimum(logits, jnp.log(float(clip_max)))
+    return logits - jnp.max(logits, axis=-1, keepdims=True)
+
+
 def compute_trajectory_weight(s0, sH, rewards, masks, v_fn, discount):
     """Compute exact trajectory advantage U^pi(eta) for chronological trajectories.
 
@@ -324,15 +333,15 @@ class MBIQLAgent(IQLAgent):
             s0, sH, rew_seq, mask_seq, v_fn, float(self.config['discount'])
         )
 
-        # Sample one trajectory k* per anchor with probability softmax(U^pi(eta) / tau).
+        # Sample one trajectory k* per anchor with probability proportional to exp(U^pi(eta) / beta),
+        # optionally with AWR-style clipping: p_k \propto min(exp(U^pi(eta) / beta), weight_clip_max).
         tau = float(self.config['weight_temperature'])
         if self.config['weight_mode'] == 'argmax' or tau <= 0.0:
             k_star = jnp.argmax(u_pi, axis=-1)
         elif self.config['weight_mode'] == 'uniform':
             k_star = jax.random.randint(sample_rng, (B,), 0, K)
         else:
-            logits = u_pi / tau
-            logits = logits - jnp.max(logits, axis=-1, keepdims=True)
+            logits = compute_sampling_logits(u_pi, tau, self.config.get('weight_clip_max', None))
             k_star = jax.random.categorical(sample_rng, logits, axis=-1)
 
         b_idx = jnp.arange(B)
@@ -500,7 +509,8 @@ def get_config():
             model_data_fraction=0.5,       # Fraction f of each IQL batch from model rollouts (0 = pure IQL)
             real_ratio=None,               # Optional override (1 - f) for main_mbpo compatibility
             num_candidates=16,             # K candidate H-step trajectories per uniform anchor
-            weight_temperature=1.0,        # Temperature tau in softmax(U^pi(eta) / tau)
+            weight_temperature=1.0,        # Temperature beta in exp(U^pi(eta) / beta)
+            weight_clip_max=None,          # Optional AWR-style max weight clip (e.g. 100.0 -> min(exp(U/beta), 100))
             weight_mode='softmax',         # 'softmax' | 'argmax' | 'uniform'
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
             rollout_chunk=1024,
