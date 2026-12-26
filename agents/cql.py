@@ -8,11 +8,17 @@ import jax.numpy as jnp
 import ml_collections
 import optax
 
-from agents.combo import log_partition
 from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
 from utils.networks import GCActor, GCValue, LogParam
 
 sg = lambda x: jax.lax.stop_gradient(x)
+
+
+def log_partition(rand_qs, pi_qs, pi_log_probs, action_dim):
+    """Estimate log int_{[-1, 1]^d} exp Q(s, a) da from uniform and policy proposals."""
+    rand_log_density = -action_dim * jnp.log(2.0)
+    weighted = jnp.concatenate([rand_qs - rand_log_density, pi_qs - pi_log_probs], axis=-1)
+    return jax.scipy.special.logsumexp(weighted, axis=-1) - jnp.log(weighted.shape[-1])
 
 
 class CQLAgent(flax.struct.PyTreeNode):

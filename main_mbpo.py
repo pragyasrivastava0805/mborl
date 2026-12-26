@@ -54,7 +54,7 @@ flags.DEFINE_integer('mb_rollout_freq', 1000, 'freq for model rollouts')
 flags.DEFINE_float('mb_batch_ratio', 0.5, 'fraction f of each training batch drawn from the real dataset (agents with a real_ratio config use that instead)')
 flags.DEFINE_integer('staged_warmup_steps', 0, 'if > 0, train on pure real data for this many steps (Stage 0) before generating the first static rollout batch, then add one batch every mb_rollout_freq steps')
 
-config_flags.DEFINE_config_file('agent', 'agents/sharsa.py', lock_config=False)
+config_flags.DEFINE_config_file('agent', 'agents/mb_iql.py', lock_config=False)
 
 def main(_):
     # Set up logger.

@@ -41,7 +41,6 @@ import ml_collections
 import numpy as np
 import optax
 
-from agents.combo import build_model_tx
 from agents.iql import IQLAgent
 from utils.flax_utils import ModuleDict, TrainState
 from utils.networks import (
@@ -54,6 +53,27 @@ from utils.networks import (
     rcfm_flow_loss,
     sinusoidal_time_emb,
 )
+
+
+def build_model_tx(config, rcfm_keys=()):
+    """Optimizer for model pretraining: clipped Adam for RCFM flow dynamics, Adam(model_lr) for heads."""
+    if config.get('dynamics_type', 'gaussian') != 'rcfm':
+        return optax.adam(learning_rate=config['model_lr'])
+    transforms = {
+        'rcfm': optax.chain(
+            optax.clip_by_global_norm(config['rcfm_grad_clip']),
+            optax.adam(learning_rate=config['rcfm_lr']),
+        ),
+        'head': optax.adam(learning_rate=config['model_lr']),
+    }
+
+    def label_fn(params):
+        return {
+            k: jax.tree_util.tree_map(lambda _: 'rcfm' if k in rcfm_keys else 'head', v)
+            for k, v in params.items()
+        }
+
+    return optax.multi_transform(transforms, label_fn)
 
 
 def _sample_behavior_action(model, obs, goals, config, rng):
