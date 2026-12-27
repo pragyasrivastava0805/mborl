@@ -191,6 +191,7 @@ def main(_):
     # Pretrain the model for agents with a separate model phase (e.g. MB-IQL). A restored agent resumes or skips it.
     if use_model and hasattr(agent, 'update_model') and int(agent.model.step) <= config['model_train_steps']:
         model_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'model.csv'))
+        model_val_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'model_val.csv'))
         holdout_batch = val_dataset.sample(config['model_holdout_size'])
         model_bs = int(config.get('model_batch_size', config['batch_size']))
         model_eval_int = int(config.get('model_eval_interval', 0))
@@ -218,12 +219,16 @@ def main(_):
             agent, model_info = agent.update_model(train_dataset.sample(model_bs))
             if j == 1 or j % FLAGS.log_interval == 0:
                 log_row = {f'model/{k}': v for k, v in model_info.items()}
+                model_logger.log(log_row, step=j)
                 if val_obs_seq is not None and j > 0 and (j % model_eval_int == 0 or j == config['model_train_steps']):
                     agent, h_info = agent.select_elites(holdout_batch)
                     rng, val_rng = jax.random.split(rng)
                     ol_info = agent.eval_open_loop_nrmse(val_obs_seq, val_act_seq, val_obs_std, val_rng, horizon=5)
-                    log_row.update({k: float(v) for k, v in h_info.items()})
-                    log_row.update({k: float(v) for k, v in ol_info.items()})
+                    val_row = {k: float(v) for k, v in h_info.items()}
+                    val_row.update({k: float(v) for k, v in ol_info.items()})
+                    val_row['model/dynamics/loss'] = float(model_info['dynamics/loss'])
+                    val_row['model/behavior/loss'] = float(model_info['behavior/loss'])
+                    model_val_logger.log(val_row, step=j)
                     print(
                         f"[model step={j}] dyn={float(model_info['dynamics/loss']):.4f} "
                         f"beh={float(model_info['behavior/loss']):.4f} "
@@ -232,7 +237,6 @@ def main(_):
                         f"H5={float(ol_info['val/nrmse_h5']):.4f}",
                         flush=True,
                     )
-                model_logger.log(log_row, step=j)
         if (
             config.get('dynamics_type', 'gaussian') == 'rcfm'
             and config.get('rcfm_distill_steps', 0) > 0
@@ -251,6 +255,7 @@ def main(_):
         holdout_info['holdout/elites'] = ' '.join(str(e) for e in np.array(agent.elites))
         model_logger.log(holdout_info, step=config['model_train_steps'])
         model_logger.close()
+        model_val_logger.close()
         wandb.log({k: v for k, v in holdout_info.items() if k != 'holdout/elites'}, step=0)
         wandb.run.summary['holdout/elites'] = holdout_info['holdout/elites']
         print(f"Model pretraining done; elites {holdout_info['holdout/elites']} elite_mse={float(holdout_info['holdout/elite_mse']):.6f}")
