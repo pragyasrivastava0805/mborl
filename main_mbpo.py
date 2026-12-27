@@ -167,13 +167,12 @@ def main(_):
         with open(f'wandb_id/step_{FLAGS.job_id}', 'r') as F: 
             epoch = int(F.read())
         agent = restore_agent(agent, FLAGS.save_dir, epoch)
-
-    if FLAGS.restore_path is not None:
+    elif FLAGS.restore_path is not None:
         agent = restore_agent(agent, FLAGS.restore_path, FLAGS.restore_epoch)
 
     # Train agent.
-    train_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'train.csv'))
-    eval_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'eval.csv'))
+    train_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'train.csv'), append=(epoch > 0))
+    eval_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'eval.csv'), append=(epoch > 0))
     first_time = time.time()
     last_time = time.time()
 
