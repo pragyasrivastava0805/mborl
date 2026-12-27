@@ -32,6 +32,19 @@ Each baseline has **one canonical directory prefix** under `results/exp_baseline
 | HumanoidMaze-Medium-Stitch | `FQL` | 19.6 ± 11.8% | 92.9 ± 5.1% | 14.7 ± 7.5% | 1.8 ± 2.4% | 94.2 ± 6.0% | **44.6 ± 3.5%** |
 | HumanoidMaze-Medium-Stitch | `IDQL` | 3.1 ± 1.2% | 7.6 ± 5.6% | 22.7 ± 4.8% | 19.6 ± 8.8% | 17.8 ± 5.7% | **14.1 ± 1.6%** |
 
+## 2b. Fair Stitch-Tuned FQL Audit (5 Seeds × 25 Tasks, 100 New Runs)
+
+Following the Task-1 fairness HP audit (`results/MB_IQL_AND_FAIR_HP_SWEEP.md`), we re-ran full 5-seed × 5-task FQL with stitch-tuned `alpha` (`alpha=3.0, discount=0.99` on `PM-M`, `AM-M`, `AM-L`; `alpha=0.3, discount=0.99` on `PM-L`; keeping optimal `alpha=30.0, discount=0.995` on `HM-M`). Raw logs live under `results/exp_fql_tuned_1m/scalembrl/` and machine-readable stats in `results/fql_stitch_tuned_5seed.json`.
+
+| Environment (5 tasks × 5 seeds) | FQL Paper HPs (`a=10/30`) | FQL Stitch-Tuned (`a=3/0.3/30`) | Best-Per-Env Fair FQL | Task 1 / 2 / 3 / 4 / 5 (Tuned) |
+| :--- | :---: | :---: | :---: | :--- |
+| **PointMaze-Medium-Stitch** | 2.1 ± 0.7% (5.9%) | **58.8 ± 1.6%** (81.6%) | **58.8 ± 1.6%** (`a=3.0`) | 65.3 / 7.1 / 100.0 / 92.9 / 28.9 |
+| **PointMaze-Large-Stitch** | 0.0 ± 0.0% (0.0%) | **1.9 ± 2.4%** (20.0%) | **1.9 ± 2.4%** (`a=0.3`) | 9.3 / 0.0 / 0.0 / 0.0 / 0.0 |
+| **AntMaze-Medium-Stitch** | **93.9 ± 1.8%** (99.2%) | 77.5 ± 10.2% (86.4%) | **93.9 ± 1.8%** (`a=10.0`) | 98.2 / 96.4 / 71.1 / 24.4 / 97.3 |
+| **AntMaze-Large-Stitch** | 28.3 ± 3.8% (38.7%) | **48.4 ± 15.8%** (64.5%) | **48.4 ± 15.8%** (`a=3.0`) | 52.9 / 17.3 / 76.9 / 11.6 / 83.6 |
+| **HumanoidMaze-Medium-Stitch** | **44.6 ± 3.5%** (62.7%) | **44.6 ± 3.5%** (62.7%) | **44.6 ± 3.5%** (`a=30.0`) | 19.6 / 92.9 / 14.7 / 1.8 / 94.2 |
+| **ALL-25 Stitch Mean** | **33.8 ± 1.2%** (41.3%) | **46.3 ± 3.2%** (63.0%) | **49.5 ± 2.4%** (65.6%) | **+15.7 pp** vs Paper HPs |
+
 ## 3. Directory Layout & Agent Files
 
 | Baseline | Agent File | Canonical Results Prefix (`results/exp_baselines_1m/scalembrl/`) | Training Budget | Runs |

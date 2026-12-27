@@ -1,0 +1,181 @@
+{
+  "per_env": {
+    "PointMaze-Medium-Stitch": {
+      "hp": "alpha=3.0, g=0.99",
+      "l3_mean": 58.84,
+      "l3_sd": 1.62,
+      "l3_sd_pop": 1.45,
+      "pk_mean": 81.6
+    },
+    "PointMaze-Large-Stitch": {
+      "hp": "alpha=0.3, g=0.99",
+      "l3_mean": 1.87,
+      "l3_sd": 2.38,
+      "l3_sd_pop": 2.13,
+      "pk_mean": 20.0
+    },
+    "AntMaze-Medium-Stitch": {
+      "hp": "alpha=3.0, g=0.99",
+      "l3_mean": 77.51,
+      "l3_sd": 10.19,
+      "l3_sd_pop": 9.12,
+      "pk_mean": 86.4
+    },
+    "AntMaze-Large-Stitch": {
+      "hp": "alpha=3.0, g=0.99",
+      "l3_mean": 48.44,
+      "l3_sd": 15.8,
+      "l3_sd_pop": 14.13,
+      "pk_mean": 64.53
+    },
+    "HumanoidMaze-Medium-Stitch": {
+      "hp": "alpha=30.0, g=0.995 (canon)",
+      "l3_mean": 44.62,
+      "l3_sd": 3.54,
+      "l3_sd_pop": 3.16,
+      "pk_mean": 62.67
+    }
+  },
+  "per_task": {
+    "PointMaze-Medium-Stitch": {
+      "task1": {
+        "l3_mean": 65.33,
+        "l3_sd": 23.39,
+        "pk_mean": 93.33
+      },
+      "task2": {
+        "l3_mean": 7.11,
+        "l3_sd": 3.98,
+        "pk_mean": 17.33
+      },
+      "task3": {
+        "l3_mean": 100.0,
+        "l3_sd": 0.0,
+        "pk_mean": 100.0
+      },
+      "task4": {
+        "l3_mean": 92.89,
+        "l3_sd": 4.82,
+        "pk_mean": 100.0
+      },
+      "task5": {
+        "l3_mean": 28.89,
+        "l3_sd": 32.28,
+        "pk_mean": 97.33
+      }
+    },
+    "PointMaze-Large-Stitch": {
+      "task1": {
+        "l3_mean": 9.33,
+        "l3_sd": 11.9,
+        "pk_mean": 40.0
+      },
+      "task2": {
+        "l3_mean": 0.0,
+        "l3_sd": 0.0,
+        "pk_mean": 0.0
+      },
+      "task3": {
+        "l3_mean": 0.0,
+        "l3_sd": 0.0,
+        "pk_mean": 60.0
+      },
+      "task4": {
+        "l3_mean": 0.0,
+        "l3_sd": 0.0,
+        "pk_mean": 0.0
+      },
+      "task5": {
+        "l3_mean": 0.0,
+        "l3_sd": 0.0,
+        "pk_mean": 0.0
+      }
+    },
+    "AntMaze-Medium-Stitch": {
+      "task1": {
+        "l3_mean": 98.22,
+        "l3_sd": 1.86,
+        "pk_mean": 100.0
+      },
+      "task2": {
+        "l3_mean": 96.44,
+        "l3_sd": 2.53,
+        "pk_mean": 100.0
+      },
+      "task3": {
+        "l3_mean": 71.11,
+        "l3_sd": 10.06,
+        "pk_mean": 93.33
+      },
+      "task4": {
+        "l3_mean": 24.44,
+        "l3_sd": 39.63,
+        "pk_mean": 38.67
+      },
+      "task5": {
+        "l3_mean": 97.33,
+        "l3_sd": 3.65,
+        "pk_mean": 100.0
+      }
+    },
+    "AntMaze-Large-Stitch": {
+      "task1": {
+        "l3_mean": 52.89,
+        "l3_sd": 43.16,
+        "pk_mean": 96.0
+      },
+      "task2": {
+        "l3_mean": 17.33,
+        "l3_sd": 24.06,
+        "pk_mean": 26.67
+      },
+      "task3": {
+        "l3_mean": 76.89,
+        "l3_sd": 7.95,
+        "pk_mean": 89.33
+      },
+      "task4": {
+        "l3_mean": 11.56,
+        "l3_sd": 19.96,
+        "pk_mean": 20.0
+      },
+      "task5": {
+        "l3_mean": 83.56,
+        "l3_sd": 12.33,
+        "pk_mean": 90.67
+      }
+    },
+    "HumanoidMaze-Medium-Stitch": {
+      "task1": {
+        "l3_mean": 19.56,
+        "l3_sd": 11.8,
+        "pk_mean": 56.0
+      },
+      "task2": {
+        "l3_mean": 92.89,
+        "l3_sd": 5.07,
+        "pk_mean": 98.67
+      },
+      "task3": {
+        "l3_mean": 14.67,
+        "l3_sd": 7.47,
+        "pk_mean": 46.67
+      },
+      "task4": {
+        "l3_mean": 1.78,
+        "l3_sd": 2.43,
+        "pk_mean": 13.33
+      },
+      "task5": {
+        "l3_mean": 94.22,
+        "l3_sd": 6.0,
+        "pk_mean": 98.67
+      }
+    }
+  },
+  "ALL_25": {
+    "l3_mean": 46.26,
+    "l3_sd": 3.18,
+    "pk_mean": 63.04
+  }
+}
