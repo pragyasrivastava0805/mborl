@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Run AWR-clipped soft-sampling beta sweep (BoN -> soft -> Uniform) for Forward & Reverse MB-IQL.
+r"""Run AWR-clipped soft-sampling beta sweep (BoN -> soft -> Uniform) on converged v2 world models.
 
-Reuses the 10 pretrained 10-step ODE flow world models (epoch=0) on disk.
+Reuses the 10 converged v2 pure-flow world models (300k steps, batch=1024, normalized inputs,
+cosine LR, EMA weights; epoch=0) under ~/mborl-baselines/exp_wm_v2/scalembrl.
 Tests two regimes across all 5 OGBench stitch environments (Task 1, Seed 0):
-  - Regime A (H=1, f=0.10): beta in {BoN, 0.05, 0.1, 0.25, 0.5, Uniform} (beta=1.0 already done) -> 60 runs
-  - Regime B (H=5, f=0.25): beta in {BoN, 0.1, 0.25, 0.5, Uniform}       (beta=1.0 already done) -> 50 runs
+  - Regime A (H=1, f=0.10): beta in {BoN, 0.05, 0.1, 0.25, 0.5, 1.0, Uniform} -> 70 runs
+  - Regime B (H=5, f=0.25): beta in {BoN, 0.1, 0.25, 0.5, 1.0, Uniform}       -> 60 runs
 All soft-sampling runs use AWR-style weight clipping: weight_clip_max=100.0 -> p_k \propto min(exp(U/beta), 100).
 """
 import argparse
@@ -18,9 +19,9 @@ import time
 
 REPO_DIR = os.path.expanduser('~/mborl-baselines')
 VENV_PY = os.path.expanduser('~/mborl-baselines/.venv/bin/python')
-WM_ROOT = os.path.expanduser('~/mborl-baselines/exp_mb_sweep/scalembrl')
-SAVE_ROOT = os.path.expanduser('~/mborl-baselines/exp_mb_beta_sweep')
-LOG_DIR = os.path.expanduser('~/mborl-baselines/logs_mb_beta_sweep')
+WM_ROOT = os.path.expanduser('~/mborl-baselines/exp_wm_v2/scalembrl')
+SAVE_ROOT = os.path.expanduser('~/mborl-baselines/exp_mb_v2_beta_sweep')
+LOG_DIR = os.path.expanduser('~/mborl-baselines/logs_mb_v2_beta_sweep')
 DATASET_ROOT = os.path.expanduser('~/ogbench/prepared')
 
 ENVS = [
@@ -33,19 +34,21 @@ ENVS = [
 
 # (tag, weight_mode, weight_temperature, weight_clip_max)
 BETA_GRID_H1 = [
-    ('bon', 'argmax', 1.0, None),
+    ('bon', 'argmax', 1.0, 0.0),
     ('b0p05_clip100', 'softmax', 0.05, 100.0),
     ('b0p1_clip100', 'softmax', 0.1, 100.0),
     ('b0p25_clip100', 'softmax', 0.25, 100.0),
     ('b0p5_clip100', 'softmax', 0.5, 100.0),
-    ('unif', 'uniform', 1.0, None),
+    ('b1p0_clip100', 'softmax', 1.0, 100.0),
+    ('unif', 'uniform', 1.0, 0.0),
 ]
 BETA_GRID_H5 = [
-    ('bon', 'argmax', 1.0, None),
+    ('bon', 'argmax', 1.0, 0.0),
     ('b0p1_clip100', 'softmax', 0.1, 100.0),
     ('b0p25_clip100', 'softmax', 0.25, 100.0),
     ('b0p5_clip100', 'softmax', 0.5, 100.0),
-    ('unif', 'uniform', 1.0, None),
+    ('b1p0_clip100', 'softmax', 1.0, 100.0),
+    ('unif', 'uniform', 1.0, 0.0),
 ]
 
 
@@ -55,11 +58,11 @@ def is_done(run_group, job_id):
 
 
 def find_wm_dir(dtag, env_name):
-    matches = sorted(glob.glob(os.path.join(WM_ROOT, f'mb_iql_wm_{dtag}_{env_name}', '*')))
+    matches = sorted(glob.glob(os.path.join(WM_ROOT, f'mb_iql_wm_v2_{dtag}_{env_name}', '*')))
     for m in matches:
         if os.path.exists(os.path.join(m, 'params_0.pkl')):
             return m
-    raise FileNotFoundError(f'Missing pretrained world model params_0.pkl for {dtag} {env_name}')
+    raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
 def build_jobs(only_h1_clip=False):
@@ -72,14 +75,14 @@ def build_jobs(only_h1_clip=False):
         if only_h1_clip and H != 1:
             continue
         for btag, wmode, wtemp, wclip in grid:
-            if only_h1_clip and wclip is None:
+            if only_h1_clip and wclip <= 0.0:
                 continue
             for direction, dtag in [('forward', 'fwd'), ('reverse', 'rev')]:
                 for short, env_base, disc in ENVS:
                     env_name = env_base.replace('-v0', '-singletask-task1-v0')
                     wm_dir = find_wm_dir(dtag, env_name)
-                    rg = f'mb_iql_{dtag}_H{H}_{f_tag}_{btag}_{env_name}'
-                    jid = f'mbbeta-{dtag}-H{H}-{f_tag}-{btag}-{short}-s0'
+                    rg = f'mb_iql_v2_{dtag}_H{H}_{f_tag}_{btag}_{env_name}'
+                    jid = f'mbbetav2-{dtag}-H{H}-{f_tag}-{btag}-{short}-s0'
                     ddir = os.path.join(DATASET_ROOT, env_base)
                     cmd = [
                         VENV_PY, 'main_mbpo.py',
@@ -112,17 +115,21 @@ def build_jobs(only_h1_clip=False):
                         '--agent.num_candidates=16',
                         f'--agent.weight_mode={wmode}',
                         f'--agent.weight_temperature={wtemp}',
+                        f'--agent.weight_clip_max={wclip}',
                         '--agent.rollout_chunk=1024',
+                        '--agent.model_normalize_obs=True',
+                        '--agent.model_lr_schedule=cosine',
+                        '--agent.model_warmup_steps=5000',
+                        '--agent.model_ema_decay=0.999',
+                        '--agent.model_train_steps=300000',
                     ]
-                    if wclip is not None:
-                        cmd.append(f'--agent.weight_clip_max={wclip}')
                     jobs.append(dict(run_group=rg, job_id=jid, cmd=cmd))
     return jobs
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gpus', type=str, default='1,2,4,5,6,7')
+    ap.add_argument('--gpus', type=str, default='0,1,2,3,4,5,6,7')
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--only_h1_clip', action='store_true')
     args = ap.parse_args()
