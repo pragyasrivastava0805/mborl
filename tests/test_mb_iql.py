@@ -118,6 +118,12 @@ def test_forward_and_reverse_end_to_end():
         cfg['behavior_flow_steps'] = 2
         cfg['rollout_chunk'] = 8
         cfg['batch_size'] = 12
+        cfg['model_normalize_obs'] = True
+        cfg['obs_mean'] = tuple(0.5 for _ in range(6))
+        cfg['obs_std'] = tuple(2.0 for _ in range(6))
+        cfg['model_lr_schedule'] = 'cosine'
+        cfg['model_ema_decay'] = 0.99
+        cfg['model_train_steps'] = 100
         cfg['delta_mean'] = tuple(0.0 for _ in range(6))
         cfg['delta_std'] = tuple(1.0 for _ in range(6))
 
@@ -130,6 +136,11 @@ def test_forward_and_reverse_end_to_end():
         assert not hasattr(agent, 'distill_step')
         agent, h_info = agent.select_elites(batch)
         assert agent.elites.shape == (2,)
+        # Verify open-loop multi-step validation NRMSE helper runs cleanly.
+        obs_seq = np.stack([batch['observations']] * 6, axis=0)
+        act_seq = np.stack([batch['actions']] * 5, axis=0)
+        ol = agent.eval_open_loop_nrmse(obs_seq, act_seq, np.ones(6, dtype=np.float32), jax.random.PRNGKey(3), horizon=5)
+        assert np.isfinite(float(ol['val/nrmse_h1'])) and np.isfinite(float(ol['val/nrmse_h5']))
 
         fake = agent.rollout(batch, jax.random.PRNGKey(99))
         B = len(batch['observations'])

@@ -127,19 +127,30 @@ def main(_):
     train_dataset = dataset_class(Dataset.create(scale=scale, **train_dataset), config)
     val_dataset = dataset_class(Dataset.create(scale=scale, **val_dataset), config)
 
-    # Populate standardized forward state-delta stats for RCFM dynamics before agent creation.
-    if config.get('dynamics_type', 'gaussian') == 'rcfm' and len(config.get('delta_mean', ())) == 0:
+    # Populate standardized state and forward state-delta stats for the world model before agent creation.
+    if (
+        (config.get('dynamics_type', 'gaussian') == 'rcfm' and len(config.get('delta_mean', ())) == 0)
+        or (config.get('model_normalize_obs', False) and len(config.get('obs_mean', ())) == 0)
+    ):
         ds_dict = train_dataset.dataset._dict
         v_idxs = getattr(
             train_dataset,
             'valid_idxs',
             getattr(train_dataset.dataset, 'valid_idxs', np.arange(train_dataset.size - 1)),
         )
-        s_t = ds_dict['observations'][v_idxs]
-        s_tp1 = ds_dict['next_observations'][v_idxs] if 'next_observations' in ds_dict else ds_dict['observations'][v_idxs + 1]
-        fwd_delta = (s_tp1 - s_t).astype(np.float32)
-        config['delta_mean'] = tuple(float(x) for x in fwd_delta.mean(axis=0))
-        config['delta_std'] = tuple(float(x) for x in np.maximum(fwd_delta.std(axis=0), 1e-3))
+        s_t = ds_dict['observations'][v_idxs].astype(np.float32)
+        if config.get('model_normalize_obs', False) and len(config.get('obs_mean', ())) == 0:
+            config['obs_mean'] = tuple(float(x) for x in s_t.mean(axis=0))
+            config['obs_std'] = tuple(float(x) for x in np.maximum(s_t.std(axis=0), 1e-3))
+        if config.get('dynamics_type', 'gaussian') == 'rcfm' and len(config.get('delta_mean', ())) == 0:
+            s_tp1 = (
+                ds_dict['next_observations'][v_idxs]
+                if 'next_observations' in ds_dict
+                else ds_dict['observations'][v_idxs + 1]
+            ).astype(np.float32)
+            fwd_delta = s_tp1 - s_t
+            config['delta_mean'] = tuple(float(x) for x in fwd_delta.mean(axis=0))
+            config['delta_std'] = tuple(float(x) for x in np.maximum(fwd_delta.std(axis=0), 1e-3))
 
     example_batch = train_dataset.sample(1)
 
@@ -177,14 +188,51 @@ def main(_):
         data_batch_size = real_batch_size
     use_model = fake_batch_size > 0 or 'real_ratio' not in config
 
-    # Pretrain the model for agents with a separate model phase (e.g. COMBO). A restored agent resumes or skips it.
+    # Pretrain the model for agents with a separate model phase (e.g. MB-IQL). A restored agent resumes or skips it.
     if use_model and hasattr(agent, 'update_model') and int(agent.model.step) <= config['model_train_steps']:
         model_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'model.csv'))
         holdout_batch = val_dataset.sample(config['model_holdout_size'])
+        model_bs = int(config.get('model_batch_size', config['batch_size']))
+        model_eval_int = int(config.get('model_eval_interval', 0))
+
+        # Pre-extract 512 contiguous 5-step validation slices for multi-step open-loop NRMSE tracking.
+        val_obs_seq, val_act_seq, val_obs_std = None, None, None
+        if model_eval_int > 0 and hasattr(agent, 'eval_open_loop_nrmse') and 'terminals' in val_dataset.dataset._dict:
+            vd = val_dataset.dataset._dict
+            terms = np.nonzero(vd['terminals'] > 0)[0]
+            inits = np.concatenate([[0], terms[:-1] + 1])
+            starts = []
+            for a_i, b_i in zip(inits, terms):
+                if b_i - a_i >= 6:
+                    starts.extend(range(a_i, b_i - 5))
+            if starts:
+                starts = np.random.default_rng(FLAGS.seed).choice(
+                    np.asarray(starts), size=min(512, len(starts)), replace=False
+                )
+                val_obs_seq = np.stack([vd['observations'][starts + h] for h in range(6)], axis=0).astype(np.float32)
+                val_act_seq = np.stack([vd['actions'][starts + h] for h in range(5)], axis=0).astype(np.float32)
+                tr_obs = train_dataset.dataset._dict['observations']
+                val_obs_std = np.maximum(tr_obs.std(axis=0), 1e-3).astype(np.float32)
+
         for j in tqdm.tqdm(range(int(agent.model.step), config['model_train_steps'] + 1), desc='model', dynamic_ncols=True):
-            agent, model_info = agent.update_model(train_dataset.sample(config['batch_size']))
+            agent, model_info = agent.update_model(train_dataset.sample(model_bs))
             if j == 1 or j % FLAGS.log_interval == 0:
-                model_logger.log({f'model/{k}': v for k, v in model_info.items()}, step=j)
+                log_row = {f'model/{k}': v for k, v in model_info.items()}
+                if val_obs_seq is not None and j > 0 and (j % model_eval_int == 0 or j == config['model_train_steps']):
+                    agent, h_info = agent.select_elites(holdout_batch)
+                    rng, val_rng = jax.random.split(rng)
+                    ol_info = agent.eval_open_loop_nrmse(val_obs_seq, val_act_seq, val_obs_std, val_rng, horizon=5)
+                    log_row.update({k: float(v) for k, v in h_info.items()})
+                    log_row.update({k: float(v) for k, v in ol_info.items()})
+                    print(
+                        f"[model step={j}] dyn={float(model_info['dynamics/loss']):.4f} "
+                        f"beh={float(model_info['behavior/loss']):.4f} "
+                        f"val_nrmse H1={float(ol_info['val/nrmse_h1']):.4f} "
+                        f"H3={float(ol_info['val/nrmse_h3']):.4f} "
+                        f"H5={float(ol_info['val/nrmse_h5']):.4f}",
+                        flush=True,
+                    )
+                model_logger.log(log_row, step=j)
         if (
             config.get('dynamics_type', 'gaussian') == 'rcfm'
             and config.get('rcfm_distill_steps', 0) > 0
