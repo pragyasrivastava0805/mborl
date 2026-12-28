@@ -65,11 +65,12 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, weight_mode, beta, clip_max):
+def build_jobs(seeds, weight_mode, beta, clip_max, horizons=None):
     jobs = []
     btag = beta_tag(weight_mode, beta, clip_max)
+    h_list = HORIZONS if horizons is None else horizons
     for seed in seeds:
-        for H in HORIZONS:
+        for H in h_list:
             for f_val, f_tag in FRACTIONS:
                 for direction, dtag in [('forward', 'fwd'), ('reverse', 'rev')]:
                     for short, env_base, disc in ENVS:
@@ -125,23 +126,34 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--gpus', type=str, default='0,1,2,3,4,5,6,7')
     ap.add_argument('--workers_per_gpu', type=int, default=3)
+    ap.add_argument('--gpu_slots', type=str, default='', help='Optional per-GPU worker counts, e.g. 0:3,2:3,1:1')
+    ap.add_argument('--horizons', type=str, default='1,2,3,4,5')
     ap.add_argument('--seeds', type=str, default='0')
     ap.add_argument('--weight_mode', type=str, default='softmax')
     ap.add_argument('--beta', type=float, default=0.5)
     ap.add_argument('--clip_max', type=float, default=100.0)
     args = ap.parse_args()
-    gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
+    if args.gpu_slots.strip():
+        slot_pairs = []
+        for tok in args.gpu_slots.split(','):
+            g_s, n_s = tok.strip().split(':')
+            for s in range(int(n_s)):
+                slot_pairs.append((int(g_s), s))
+    else:
+        gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
+        slot_pairs = [(g, s) for g in gpu_ids for s in range(args.workers_per_gpu)]
+    horizons = [int(x.strip()) for x in args.horizons.split(',') if x.strip()]
     seeds = [int(x.strip()) for x in args.seeds.split(',') if x.strip()]
     os.makedirs(LOG_DIR, exist_ok=True)
     os.makedirs(SAVE_ROOT, exist_ok=True)
 
-    jobs = build_jobs(seeds, args.weight_mode, args.beta, args.clip_max)
+    jobs = build_jobs(seeds, args.weight_mode, args.beta, args.clip_max, horizons=horizons)
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'], j['seed'])]
     done_init = len(jobs) - len(todo)
     btag = beta_tag(args.weight_mode, args.beta, args.clip_max)
     print(
-        f'[MB-v2-HF] btag={btag} seeds={seeds} total={len(jobs)} already_done={done_init} '
-        f'remaining={len(todo)} gpus={gpu_ids} x {args.workers_per_gpu}',
+        f'[MB-v2-HF] btag={btag} horizons={horizons} seeds={seeds} total={len(jobs)} already_done={done_init} '
+        f'remaining={len(todo)} workers={len(slot_pairs)}',
         flush=True,
     )
     if not todo:
@@ -159,7 +171,7 @@ def main():
         env = os.environ.copy()
         env['CUDA_VISIBLE_DEVICES'] = str(gpu_id)
         env['XLA_PYTHON_CLIENT_PREALLOCATE'] = 'false'
-        env['XLA_PYTHON_CLIENT_MEM_FRACTION'] = f'{0.85 / args.workers_per_gpu:.2f}'
+        env['XLA_PYTHON_CLIENT_MEM_FRACTION'] = '0.28'
         env['MUJOCO_GL'] = 'egl'
         env['WANDB_MODE'] = 'offline'
         while True:
@@ -182,11 +194,10 @@ def main():
             q.task_done()
 
     threads = []
-    for g in gpu_ids:
-        for s in range(args.workers_per_gpu):
-            t = threading.Thread(target=worker, args=(g, s), daemon=True)
-            t.start()
-            threads.append(t)
+    for g, s in slot_pairs:
+        t = threading.Thread(target=worker, args=(g, s), daemon=True)
+        t.start()
+        threads.append(t)
     for t in threads:
         t.join()
     print(f'=== MB-v2-HF SWEEP DONE! done={done_count[0]}/{len(jobs)} fails={len(failed)} ===', flush=True)
