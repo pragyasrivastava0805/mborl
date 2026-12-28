@@ -129,11 +129,12 @@ def _sample_behavior_action(model, obs, goals, config, rng):
     return jnp.clip(dist.sample(seed=rng), -1.0, 1.0)
 
 
-def _sample_all_dynamics(model, s_in, actions, config, rng):
+def _sample_all_dynamics(model, s_in, actions, config, rng, direction=None):
     """Sample predicted target states (in unnormalized RL space) from all ensemble members; shape (E, *batch, D)."""
     s_in_norm = _norm_obs(s_in, config)
     if config['dynamics_type'] == 'rcfm':
-        sign = 1.0 if config['direction'] == 'forward' else -1.0
+        dir_ = config['direction'] if direction is None else direction
+        sign = 1.0 if dir_ == 'forward' else -1.0
         dm = sign * jnp.asarray(config['delta_mean'], dtype=jnp.float32)
         ds = jnp.asarray(config['delta_std'], dtype=jnp.float32)
         x0 = jax.random.normal(rng, (config['num_dynamics'],) + s_in.shape)
@@ -162,13 +163,82 @@ def _predict_reward_and_mask(model, obs, goals, actions, config):
     return reward, mask
 
 
-def compute_sampling_logits(u_pi, beta, clip_max=0.0):
+def compute_sampling_logits(u_pi, beta, clip_max=0.0, keep_mask=None):
     """Return numerically stable log-probabilities for p_k proportional to exp(U^pi / beta) with optional AWR clipping."""
     logits = u_pi / float(beta)
     if clip_max is not None and float(clip_max) > 0.0:
         # AWR-style clipping: p_k proportional to min(exp(U^pi / beta), clip_max)
         logits = jnp.minimum(logits, jnp.log(float(clip_max)))
+    if keep_mask is not None:
+        masked_max = jnp.max(jnp.where(keep_mask, logits, -1e9), axis=-1, keepdims=True)
+        return jnp.where(keep_mask, logits - masked_max, -1e9)
     return logits - jnp.max(logits, axis=-1, keepdims=True)
+
+
+def compute_forward_consistency_error(
+    fwd_model, fwd_elites, obs_seq, act_seq, next_obs_seq, valid_seq, config, rng, mode='step'
+):
+    """Measure forward-model consistency (standardized NRMSE) of chronological reverse rollouts.
+
+    Args:
+        fwd_model: Forward world model TrainState (EMA weights).
+        fwd_elites: Elite ensemble indices for the forward model, shape (num_elites,).
+        obs_seq: Chronological states (s_0..s_{H-1}), shape (H, B, K, D).
+        act_seq: Chronological actions (a_0..a_{H-1}), shape (H, B, K, A).
+        next_obs_seq: Chronological next states (s_1..s_H), shape (H, B, K, D).
+        valid_seq: Per-step validity mask (1 up to first terminal step), shape (H, B, K).
+        config: Agent config dict (provides obs_std, delta_mean, delta_std, flow steps).
+        rng: PRNG key.
+        mode: 'step' (max 1-step NRMSE), 'step_mean' (mean 1-step NRMSE),
+              'cycle' (max open-loop forward NRMSE from s_0), or 'cycle_end' (terminal open-loop NRMSE).
+
+    Returns:
+        err: Per-candidate consistency error of shape (B, K) (lower is more consistent).
+    """
+    H, B, K, D = obs_seq.shape
+    if len(config.get('obs_std', ())) > 0:
+        obs_std = jnp.asarray(config['obs_std'], dtype=jnp.float32)
+    else:
+        obs_std = jnp.ones((D,), dtype=jnp.float32)
+
+    step_rngs = jax.random.split(rng, H)
+    open_loop = mode in ('cycle', 'cycle_end')
+
+    def step_check(s_cur, inputs):
+        s_t, a_t, s_tp1, step_rng = inputs
+        s_in = s_cur if open_loop else s_t
+        all_preds = _sample_all_dynamics(fwd_model, s_in, a_t, config, step_rng, direction='forward')
+        pred_next = jnp.mean(all_preds[fwd_elites], axis=0)
+        step_nrmse = jnp.sqrt(jnp.mean(jnp.square((pred_next - s_tp1) / obs_std), axis=-1))
+        return pred_next, step_nrmse
+
+    _, step_errs = jax.lax.scan(step_check, obs_seq[0], (obs_seq, act_seq, next_obs_seq, step_rngs))
+    valid_mask = valid_seq > 0
+    masked_errs = jnp.where(valid_mask, step_errs, 0.0)
+    if mode == 'step_mean':
+        return jnp.sum(masked_errs, axis=0) / jnp.maximum(jnp.sum(valid_mask, axis=0), 1.0)
+    if mode == 'cycle_end':
+        last_idx = jnp.maximum(jnp.sum(valid_mask, axis=0).astype(jnp.int32) - 1, 0)
+        return jnp.take_along_axis(step_errs, last_idx[None, :, :], axis=0)[0]
+    if mode in ('step', 'cycle'):
+        return jnp.max(masked_errs, axis=0)
+    raise ValueError(f'Unsupported consistency_mode: {mode!r}')
+
+
+def filter_candidates_by_consistency(u_pi, err, keep_frac=0.5, threshold=0.0, penalty=0.0):
+    """Filter or penalize K candidate trajectories using forward-model consistency error (lower is better)."""
+    u_adj = u_pi - float(penalty) * err if (penalty is not None and float(penalty) > 0.0) else u_pi
+    K = err.shape[-1]
+    ranks = jnp.argsort(jnp.argsort(err, axis=-1), axis=-1)
+    keep = jnp.ones_like(err, dtype=jnp.bool_)
+    if keep_frac is not None and 0.0 < float(keep_frac) < 1.0:
+        m = max(1, int(round(float(keep_frac) * K)))
+        keep = keep & (ranks < m)
+    if threshold is not None and float(threshold) > 0.0:
+        t_keep = err <= float(threshold)
+        combined = keep & t_keep
+        keep = jnp.where(jnp.any(combined, axis=-1, keepdims=True), combined, ranks == 0)
+    return u_adj, keep
 
 
 def compute_trajectory_weight(s0, sH, rewards, masks, v_fn, discount):
@@ -381,7 +451,7 @@ class MBIQLAgent(IQLAgent):
     # --- Trajectory-weighted forward & reverse rollouts ---
 
     @partial(jax.jit, static_argnames=())
-    def _rollout_chunk(self, anchor_ob, value_goals, actor_goals, rng):
+    def _rollout_chunk(self, anchor_ob, value_goals, actor_goals, rng, fwd_params=None, fwd_elites=None):
         """Generate K candidate H-step trajectories per uniform anchor and resample via U^pi(eta)."""
         B, D = anchor_ob.shape
         K = int(self.config['num_candidates'])
@@ -407,7 +477,7 @@ class MBIQLAgent(IQLAgent):
             r_t, m_t = _predict_reward_and_mask(eval_model, s_t, v_goals, a, self.config)
             return s_other, (s_t, a, r_t, m_t, s_tp1)
 
-        rng, scan_rng, sample_rng = jax.random.split(rng, 3)
+        rng, scan_rng, cons_rng, sample_rng = jax.random.split(rng, 4)
         step_rngs = jax.random.split(scan_rng, H)
         _, (obs_seq, act_seq, rew_seq, mask_seq, next_obs_seq) = jax.lax.scan(step_fn, anchor, step_rngs)
 
@@ -425,15 +495,48 @@ class MBIQLAgent(IQLAgent):
             s0, sH, rew_seq, mask_seq, v_fn, float(self.config['discount'])
         )
 
+        # Optional forward-model consistency filtering for reverse rollouts.
+        cons_mode = self.config.get('consistency_mode', 'none')
+        use_consistency = (not is_forward) and (fwd_params is not None) and (cons_mode not in ('none', '', None))
+        keep_mask = None
+        c_err = None
+        if use_consistency:
+            fwd_model = self.model.replace(params=fwd_params)
+            c_err = compute_forward_consistency_error(
+                fwd_model,
+                fwd_elites,
+                obs_seq,
+                act_seq,
+                next_obs_seq,
+                valid_seq,
+                self.config,
+                cons_rng,
+                mode=cons_mode,
+            )
+            u_pi, keep_mask = filter_candidates_by_consistency(
+                u_pi,
+                c_err,
+                keep_frac=self.config.get('consistency_keep_frac', 0.5),
+                threshold=self.config.get('consistency_threshold', 0.0),
+                penalty=self.config.get('consistency_penalty', 0.0),
+            )
+
         # Sample one trajectory k* per anchor with probability proportional to exp(U^pi(eta) / beta),
         # optionally with AWR-style clipping: p_k proportional to min(exp(U^pi(eta) / beta), weight_clip_max).
         tau = float(self.config['weight_temperature'])
         if self.config['weight_mode'] == 'argmax' or tau <= 0.0:
-            k_star = jnp.argmax(u_pi, axis=-1)
+            scores = jnp.where(keep_mask, u_pi, -1e9) if keep_mask is not None else u_pi
+            k_star = jnp.argmax(scores, axis=-1)
         elif self.config['weight_mode'] == 'uniform':
-            k_star = jax.random.randint(sample_rng, (B,), 0, K)
+            if keep_mask is not None:
+                logits = jnp.where(keep_mask, 0.0, -1e9)
+                k_star = jax.random.categorical(sample_rng, logits, axis=-1)
+            else:
+                k_star = jax.random.randint(sample_rng, (B,), 0, K)
         else:
-            logits = compute_sampling_logits(u_pi, tau, self.config.get('weight_clip_max', 0.0))
+            logits = compute_sampling_logits(
+                u_pi, tau, self.config.get('weight_clip_max', 0.0), keep_mask=keep_mask
+            )
             k_star = jax.random.categorical(sample_rng, logits, axis=-1)
 
         b_idx = jnp.arange(B)
@@ -453,26 +556,34 @@ class MBIQLAgent(IQLAgent):
             next_observations=sel_next,
             rollout_valid=sel_valid,
         )
+        if c_err is not None:
+            out['consistency_err_all'] = c_err
+            out['consistency_err_sel'] = c_err[b_idx, k_star]
         if value_goals is not None:
             out['value_goals'] = jnp.repeat(value_goals, H, axis=0)
         if actor_goals is not None:
             out['actor_goals'] = jnp.repeat(actor_goals, H, axis=0)
         return out
 
-    def rollout(self, batch, rng):
+    def rollout(self, batch, rng, consistency_model=None):
         """Chunked uniform-anchor rollout interface expected by main_mbpo.py."""
         anchor_key = 'observations' if self.config['direction'] == 'forward' else 'next_observations'
         anchors = np.asarray(batch[anchor_key])
         v_goals = np.asarray(batch['value_goals']) if 'value_goals' in batch else None
         a_goals = np.asarray(batch['actor_goals']) if 'actor_goals' in batch else None
         chunk = int(self.config['rollout_chunk'])
+        fwd_params, fwd_elites = consistency_model if consistency_model is not None else (None, None)
         parts = []
         for start in range(0, len(anchors), chunk):
             end = min(start + chunk, len(anchors))
             rng, chunk_rng = jax.random.split(rng)
             vg = None if v_goals is None else v_goals[start:end]
             ag = None if a_goals is None else a_goals[start:end]
-            parts.append(self._rollout_chunk(anchors[start:end], vg, ag, chunk_rng))
+            parts.append(
+                self._rollout_chunk(
+                    anchors[start:end], vg, ag, chunk_rng, fwd_params=fwd_params, fwd_elites=fwd_elites
+                )
+            )
         return {k: np.concatenate([np.asarray(p[k]) for p in parts], axis=0) for k in parts[0]}
 
     # --- Canonical IQL update on mixed (real + model) batch ---
@@ -605,6 +716,10 @@ def get_config():
             weight_temperature=1.0,        # Temperature beta in exp(U^pi(eta) / beta)
             weight_clip_max=0.0,           # Optional AWR-style max weight clip (<=0 disables; e.g. 100.0)
             weight_mode='softmax',         # 'softmax' | 'argmax' | 'uniform'
+            consistency_mode='none',       # 'none' | 'step' | 'step_mean' | 'cycle' | 'cycle_end'
+            consistency_keep_frac=0.5,     # Keep top fraction of most forward-consistent candidates per anchor
+            consistency_threshold=0.0,     # Optional absolute standardized NRMSE cutoff (<=0 disables)
+            consistency_penalty=0.0,       # Optional soft consistency penalty subtracted from U^pi (<=0 disables)
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
             rollout_chunk=1024,
             clip_model_reward=True,

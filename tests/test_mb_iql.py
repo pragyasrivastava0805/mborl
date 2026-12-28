@@ -14,8 +14,11 @@ import numpy as np
 from agents.iql import IQLAgent, get_config as get_iql_config
 from agents.mb_iql import (
     MBIQLAgent,
+    _sample_all_dynamics,
+    compute_forward_consistency_error,
     compute_sampling_logits,
     compute_trajectory_weight,
+    filter_candidates_by_consistency,
     get_config as get_mb_iql_config,
 )
 
@@ -182,9 +185,108 @@ def test_awr_weight_clipping():
     print('PASS: test_awr_weight_clipping')
 
 
+def test_consistency_filtering_exact():
+    """Verify per-anchor top-M filtering, threshold fallback, soft penalty, and masked AWR logits."""
+    # Candidate 0 has huge advantage u=50 but terrible consistency error=2.0 -> must be filtered out!
+    u = jnp.array([[50.0, 2.0, 1.0, 0.0], [10.0, 9.0, 8.0, 7.0]])
+    err = jnp.array([[2.0, 0.1, 0.2, 1.5], [3.0, 2.0, 1.0, 4.0]])
+
+    # 1. Top 50% (m=2 of 4) keeps {1, 2} for row 0 and {1, 2} for row 1.
+    u_adj, keep = filter_candidates_by_consistency(u, err, keep_frac=0.5, threshold=0.0, penalty=0.0)
+    np.testing.assert_array_equal(np.asarray(keep), np.array([[False, True, True, False], [False, True, True, False]]))
+    probs = jax.nn.softmax(compute_sampling_logits(u_adj, beta=1.0, clip_max=100.0, keep_mask=keep), axis=-1)
+    assert float(probs[0, 0]) < 1e-6 and float(probs[0, 3]) < 1e-6
+    expected_01 = np.exp(2.0) / (np.exp(2.0) + np.exp(1.0))
+    np.testing.assert_allclose(float(probs[0, 1]), expected_01, atol=1e-5)
+
+    # 2. Strict threshold that rejects ALL candidates in row 1 -> falls back to lowest-error candidate (idx 2).
+    _, keep_t = filter_candidates_by_consistency(u, err, keep_frac=1.0, threshold=0.5, penalty=0.0)
+    np.testing.assert_array_equal(np.asarray(keep_t), np.array([[False, True, True, False], [False, False, True, False]]))
+    probs_t = jax.nn.softmax(compute_sampling_logits(u, beta=1.0, clip_max=100.0, keep_mask=keep_t), axis=-1)
+    assert np.all(np.isfinite(np.asarray(probs_t)))
+    np.testing.assert_allclose(float(probs_t[1, 2]), 1.0, atol=1e-5)
+
+    # 3. Soft penalty subtracts penalty * err from u_pi.
+    u_pen, _ = filter_candidates_by_consistency(u, err, keep_frac=1.0, threshold=0.0, penalty=5.0)
+    np.testing.assert_allclose(np.asarray(u_pen), np.asarray(u - 5.0 * err), atol=1e-5)
+    print('PASS: test_consistency_filtering_exact')
+
+
+def test_reverse_consistency_end_to_end():
+    """Verify forward-model consistency filtering on reverse rollouts, sign override, and cross-checkpoint load."""
+    import flax.serialization
+
+    batch = _make_batch(n=12, ob_dim=6, act_dim=2, seed=5)
+    ex = _make_batch(n=1, ob_dim=6, act_dim=2, seed=5)
+
+    base_cfg = get_mb_iql_config()
+    base_cfg['rollout_steps'] = 3
+    base_cfg['num_candidates'] = 8
+    base_cfg['num_dynamics'] = 3
+    base_cfg['num_elites'] = 2
+    base_cfg['actor_hidden_dims'] = (32,)
+    base_cfg['value_hidden_dims'] = (32,)
+    base_cfg['dynamics_hidden_dims'] = (32,)
+    base_cfg['rcfm_hidden_dims'] = (32,)
+    base_cfg['dynamics_flow_steps'] = 2
+    base_cfg['behavior_flow_steps'] = 2
+    base_cfg['rollout_chunk'] = 8
+    base_cfg['model_normalize_obs'] = True
+    base_cfg['obs_mean'] = tuple(0.0 for _ in range(6))
+    base_cfg['obs_std'] = tuple(1.0 for _ in range(6))
+    # Non-zero delta_mean (+10.0) directly tests direction='forward' sign override inside reverse config!
+    base_cfg['delta_mean'] = tuple(10.0 for _ in range(6))
+    base_cfg['delta_std'] = tuple(0.01 for _ in range(6))
+
+    fwd_cfg = base_cfg.copy_and_resolve_references()
+    fwd_cfg['direction'] = 'forward'
+    fwd_agent = MBIQLAgent.create(11, ex, fwd_cfg)
+    fwd_state = flax.serialization.to_state_dict(fwd_agent)
+
+    for mode in ('step', 'step_mean', 'cycle', 'cycle_end'):
+        rev_cfg = base_cfg.copy_and_resolve_references()
+        rev_cfg['direction'] = 'reverse'
+        rev_cfg['consistency_mode'] = mode
+        rev_cfg['consistency_keep_frac'] = 0.25  # top 2 of 8
+        rev_cfg['weight_mode'] = 'softmax'
+        rev_cfg['weight_temperature'] = 0.5
+        rev_cfg['weight_clip_max'] = 100.0
+        rev_agent = MBIQLAgent.create(22, ex, rev_cfg)
+
+        # Verify forward checkpoint deserializes cleanly into reverse agent template (zero schema breakage!).
+        loaded_fwd = flax.serialization.from_state_dict(rev_agent, fwd_state)
+        cons_model = (loaded_fwd._eval_model().params, loaded_fwd.elites)
+
+        # Verify direction='forward' uses +delta_mean (+10.0), not -delta_mean (-10.0), even under rev_cfg.
+        s0 = jnp.zeros((2, 6), dtype=jnp.float32)
+        a0 = jnp.zeros((2, 2), dtype=jnp.float32)
+        fwd_pred = _sample_all_dynamics(
+            loaded_fwd._eval_model(), s0, a0, rev_agent.config, jax.random.PRNGKey(0), direction='forward'
+        )
+        rev_pred = _sample_all_dynamics(
+            rev_agent._eval_model(), s0, a0, rev_agent.config, jax.random.PRNGKey(0), direction='reverse'
+        )
+        assert float(jnp.mean(fwd_pred)) > 5.0, f'Expected +delta_mean (~+10), got {float(jnp.mean(fwd_pred))}'
+        assert float(jnp.mean(rev_pred)) < -5.0, f'Expected -delta_mean (~-10), got {float(jnp.mean(rev_pred))}'
+
+        fake = rev_agent.rollout(batch, jax.random.PRNGKey(77), consistency_model=cons_model)
+        B, H = len(batch['observations']), 3
+        assert fake['observations'].shape == (B * H, 6)
+        assert fake['consistency_err_all'].shape == (B, 8)
+        assert fake['consistency_err_sel'].shape == (B,)
+        assert np.all(np.isfinite(fake['consistency_err_sel']))
+        np.testing.assert_allclose(fake['next_observations'][H - 1 :: H], batch['next_observations'], atol=1e-6)
+        # Every selected candidate MUST be in the top-2 most consistent candidates for its anchor!
+        sorted_errs = np.sort(fake['consistency_err_all'], axis=-1)
+        assert np.all(fake['consistency_err_sel'] <= sorted_errs[:, 1] + 1e-6)
+        print(f'PASS: reverse consistency mode={mode}')
+
+
 if __name__ == '__main__':
     test_compute_trajectory_weight_analytic()
     test_awr_weight_clipping()
+    test_consistency_filtering_exact()
     test_iql_exact_parity()
     test_forward_and_reverse_end_to_end()
+    test_reverse_consistency_end_to_end()
     print('ALL MB_IQL TESTS PASSED!')

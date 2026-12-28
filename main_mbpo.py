@@ -35,6 +35,8 @@ flags.DEFINE_integer('num_datasets', None, 'Number of datasets to use.')
 flags.DEFINE_string('save_dir', 'exp/', 'Save directory.')
 flags.DEFINE_string('restore_path', None, 'Restore path.')
 flags.DEFINE_integer('restore_epoch', None, 'Restore epoch.')
+flags.DEFINE_string('consistency_restore_path', None, 'Optional forward world model restore path for reverse rollout consistency filtering.')
+flags.DEFINE_integer('consistency_restore_epoch', 0, 'Epoch to load from consistency_restore_path.')
 
 flags.DEFINE_integer('offline_steps', 5000000, 'Number of offline steps.')
 flags.DEFINE_integer('log_interval', 10000, 'Logging interval.')
@@ -170,6 +172,21 @@ def main(_):
     elif FLAGS.restore_path is not None:
         agent = restore_agent(agent, FLAGS.restore_path, FLAGS.restore_epoch)
 
+    # Optional forward world model for consistency-based filtering of reverse rollouts.
+    consistency_model = None
+    consistency_logger = None
+    if FLAGS.consistency_restore_path is not None:
+        fwd_agent = restore_agent(agent, FLAGS.consistency_restore_path, FLAGS.consistency_restore_epoch)
+        consistency_model = (fwd_agent._eval_model().params, fwd_agent.elites)
+        del fwd_agent
+        consistency_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'consistency.csv'), append=(epoch > 0))
+        print(
+            f"Loaded forward consistency model from {FLAGS.consistency_restore_path} "
+            f"(mode={config.get('consistency_mode', 'none')}, keep_frac={config.get('consistency_keep_frac', 0.5)}, "
+            f"threshold={config.get('consistency_threshold', 0.0)}, penalty={config.get('consistency_penalty', 0.0)})",
+            flush=True,
+        )
+
     # Train agent.
     train_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'train.csv'), append=(epoch > 0))
     eval_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'eval.csv'), append=(epoch > 0))
@@ -264,11 +281,30 @@ def main(_):
         if FLAGS.job_id:
             with open(f'wandb_id/step_{FLAGS.job_id}', 'w') as F: F.write('0')
 
-    def add_rollouts(buffer, fake_batch):
+    def add_rollouts(buffer, fake_batch, step=0):
         # Rollouts are already in normalized model coordinates; add them without rescaling.
         fake_batch = {k: np.asarray(v) for k, v in fake_batch.items()}
         fake_batch.pop('step_next_observations', None)
         fake_batch.pop('anchor_log_w', None)
+        c_all = fake_batch.pop('consistency_err_all', None)
+        c_sel = fake_batch.pop('consistency_err_sel', None)
+        if c_all is not None and c_sel is not None:
+            c_stats = {
+                'consistency/all_mean': float(np.mean(c_all)),
+                'consistency/all_p50': float(np.median(c_all)),
+                'consistency/all_p95': float(np.percentile(c_all, 95)),
+                'consistency/sel_mean': float(np.mean(c_sel)),
+                'consistency/sel_p50': float(np.median(c_sel)),
+                'consistency/sel_p95': float(np.percentile(c_sel, 95)),
+            }
+            if consistency_logger is not None:
+                consistency_logger.log(c_stats, step=step)
+            print(
+                f"[consistency step={step}] all_mean={c_stats['consistency/all_mean']:.4f} "
+                f"sel_mean={c_stats['consistency/sel_mean']:.4f} "
+                f"all_p95={c_stats['consistency/all_p95']:.4f} sel_p95={c_stats['consistency/sel_p95']:.4f}",
+                flush=True,
+            )
         if 'rollout_valid' in fake_batch:
             keep = fake_batch.pop('rollout_valid') > 0
             if np.any(keep):
@@ -282,6 +318,11 @@ def main(_):
             buffer = ReplayBuffer.create({k: v[0] for k, v in fake_batch.items()}, size=capacity)
         buffer.add_batch(fake_batch)
         return buffer
+
+    def run_agent_rollout(batch, rollout_rng):
+        if consistency_model is not None:
+            return agent.rollout(batch, rollout_rng, consistency_model=consistency_model)
+        return agent.rollout(batch, rollout_rng)
 
     def sample_rollout_batch():
         if hasattr(agent, 'sample_full_buffer_batch') and (
@@ -305,12 +346,12 @@ def main(_):
                 for _ in range(n_init):
                     rng, rollout_rng = jax.random.split(rng)
                     batch = sample_rollout_batch()
-                    fake_buffer = add_rollouts(fake_buffer, agent.rollout(batch, rollout_rng))
+                    fake_buffer = add_rollouts(fake_buffer, run_agent_rollout(batch, rollout_rng), step=epoch)
         else:
             for _ in range(FLAGS.mb_retain_epoch):
                 rng, rollout_rng = jax.random.split(rng)
                 batch = sample_rollout_batch()
-                fake_buffer = add_rollouts(fake_buffer, agent.rollout(batch, rollout_rng))
+                fake_buffer = add_rollouts(fake_buffer, run_agent_rollout(batch, rollout_rng), step=epoch)
 
     for i in tqdm.tqdm(range(epoch+1, FLAGS.offline_steps + 1), smoothing=0.1, dynamic_ncols=True):
         if use_model:
@@ -324,7 +365,7 @@ def main(_):
             if should_rollout:
                 rng, rollout_rng = jax.random.split(rng)
                 batch = sample_rollout_batch()
-                fake_buffer = add_rollouts(fake_buffer, agent.rollout(batch, rollout_rng))
+                fake_buffer = add_rollouts(fake_buffer, run_agent_rollout(batch, rollout_rng), step=i)
 
         in_real_stage = (not use_model) or (fake_buffer is None)
         real_batch = train_dataset.sample(config['batch_size'] if (use_model and in_real_stage) else data_batch_size)
@@ -442,6 +483,8 @@ def main(_):
 
     train_logger.close()
     eval_logger.close()
+    if consistency_logger is not None:
+        consistency_logger.close()
 
     if FLAGS.delete_checkpoints_on_finish:
         for path in glob.glob(os.path.join(FLAGS.save_dir, 'params_*.pkl')):
