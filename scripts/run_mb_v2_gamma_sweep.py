@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-r"""Run discount-factor sweep gamma in {0.99, 0.995, 0.999} across all variants including Base IQL.
+r"""Run discount-factor x synthetic-fraction sweep: gamma in {0.99, 0.995, 0.999} x f in {0.10, 0.25, 0.50}.
 
 Reuses all 10 converged v2 pure-flow world models (independent of discount gamma) under
 ~/mborl-baselines/exp_wm_v2/scalembrl.
-Tests 5 variants across all 5 OGBench stitch environments (Task 1, ordered PM-L -> PM-M -> locomotion):
-  1. Base IQL (main.py, agents/iql.py)
-  2. Fwd MB-IQL v2 (H=1, f=0.10, beta=0.50, Wmax=100)
-  3. Rev MB-IQL v2 (H=1, f=0.10, beta=0.50, Wmax=100)
-  4. Fwd MB-IQL v2 (H=5, f=0.25, beta=0.50, Wmax=100)
-  5. Rev MB-IQL v2 (H=5, f=0.25, beta=0.50, Wmax=100)
-Automatically skips any cell already completed in exp_mb_v2_gamma_sweep (and canonical-gamma MB-IQL
-cells already completed at seed=0 in exp_mb_v2_beta_sweep).
+Tests across all 5 OGBench stitch environments (Task 1, ordered PM-L -> PM-M -> locomotion):
+  - Base IQL (main.py, agents/iql.py) across gamma in {0.99, 0.995, 0.999} (15 cells)
+  - Fwd/Rev MB-IQL v2 across H in {1, 5} x f in {0.10, 0.25, 0.50} x gamma in {0.99, 0.995, 0.999}
+    at beta=0.50, Wmax=100 (180 cells)
+Total = 195 cells, automatically reusing all 60 canonical-gamma seed=0 MB-IQL cells already completed
+in exp_mb_v2_beta_sweep (20) and exp_mb_v2_hf_sweep (40) -> 135 new runs.
 """
 import argparse
 import glob
@@ -25,6 +23,7 @@ REPO_DIR = os.path.expanduser('~/mborl-baselines')
 VENV_PY = os.path.expanduser('~/mborl-baselines/.venv/bin/python')
 WM_ROOT = os.path.expanduser('~/mborl-baselines/exp_wm_v2/scalembrl')
 BETA_ROOT = os.path.expanduser('~/mborl-baselines/exp_mb_v2_beta_sweep/scalembrl')
+HF_ROOT = os.path.expanduser('~/mborl-baselines/exp_mb_v2_hf_sweep/scalembrl')
 SAVE_ROOT = os.path.expanduser('~/mborl-baselines/exp_mb_v2_gamma_sweep')
 LOG_DIR = os.path.expanduser('~/mborl-baselines/logs_mb_v2_gamma_sweep')
 DATASET_ROOT = os.path.expanduser('~/ogbench/prepared')
@@ -50,9 +49,9 @@ def is_done(run_group, job_id, seed, canonical_beta_rg=None):
     if len(glob.glob(pat)) > 0:
         return True
     if seed == 0 and canonical_beta_rg is not None:
-        beta_pat = os.path.join(BETA_ROOT, canonical_beta_rg, '*', 'DONE')
-        if len(glob.glob(beta_pat)) > 0:
-            return True
+        for root in (BETA_ROOT, HF_ROOT):
+            if len(glob.glob(os.path.join(root, canonical_beta_rg, '*', 'DONE'))) > 0:
+                return True
     return False
 
 
@@ -64,17 +63,28 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, beta=0.5, clip_max=100.0):
+def build_jobs(seeds, beta=0.5, clip_max=100.0, env_filter=None):
     jobs = []
     btag = 'b0p5_clip100'
+    # Ordered highest-signal (H, f) pairs first, covering all f in {0.10, 0.25, 0.50} x H in {1, 5}.
     mb_variants = [
         ('fwd', 'forward', 1, 0.10, 'f10'),
         ('rev', 'reverse', 1, 0.10, 'f10'),
         ('fwd', 'forward', 5, 0.25, 'f25'),
         ('rev', 'reverse', 5, 0.25, 'f25'),
+        ('fwd', 'forward', 5, 0.10, 'f10'),
+        ('rev', 'reverse', 5, 0.10, 'f10'),
+        ('fwd', 'forward', 1, 0.25, 'f25'),
+        ('rev', 'reverse', 1, 0.25, 'f25'),
+        ('fwd', 'forward', 1, 0.50, 'f50'),
+        ('rev', 'reverse', 1, 0.50, 'f50'),
+        ('fwd', 'forward', 5, 0.50, 'f50'),
+        ('rev', 'reverse', 5, 0.50, 'f50'),
     ]
     for seed in seeds:
         for short, env_base, canonical_g in ENVS:
+            if env_filter and short not in env_filter:
+                continue
             env_name = env_base.replace('-v0', '-singletask-task1-v0')
             ddir = os.path.join(DATASET_ROOT, env_base)
             for g in GAMMAS:
@@ -161,13 +171,15 @@ def main():
     ap.add_argument('--gpus', type=str, default='0,1,2,3,4,5,6,7')
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--seeds', type=str, default='0')
+    ap.add_argument('--envs', type=str, default='')
     args = ap.parse_args()
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
     seeds = [int(x.strip()) for x in args.seeds.split(',') if x.strip()]
+    env_filter = [x.strip() for x in args.envs.split(',') if x.strip()] or None
     os.makedirs(LOG_DIR, exist_ok=True)
     os.makedirs(SAVE_ROOT, exist_ok=True)
 
-    jobs = build_jobs(seeds)
+    jobs = build_jobs(seeds, env_filter=env_filter)
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'], j['seed'], j['canonical_beta_rg'])]
     done_init = len(jobs) - len(todo)
     print(
@@ -198,6 +210,9 @@ def main():
                 job = q.get_nowait()
             except queue.Empty:
                 return
+            if is_done(job['run_group'], job['job_id'], job['seed'], job['canonical_beta_rg']):
+                q.task_done()
+                continue
             t0 = time.time()
             log_path = os.path.join(LOG_DIR, f"{job['job_id']}.log")
             with open(log_path, 'w') as lf:

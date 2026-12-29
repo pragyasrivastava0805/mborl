@@ -56,11 +56,13 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, beta=0.5, clip_max=100.0):
+def build_jobs(seeds, beta=0.5, clip_max=100.0, variant_filter=None):
     jobs = []
     btag = 'b0p5_clip100'
     for seed in seeds:
         for mode, keep_frac, ctag, H, f_val, f_tag in VARIANTS:
+            if variant_filter and ctag not in variant_filter:
+                continue
             for short, env_base, discount in ENVS:
                 env_name = env_base.replace('-v0', '-singletask-task1-v0')
                 ddir = os.path.join(DATASET_ROOT, env_base)
@@ -120,13 +122,15 @@ def main():
     ap.add_argument('--gpus', type=str, default='0,1,2,3,4,5,6,7')
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--seeds', type=str, default='0')
+    ap.add_argument('--variants', type=str, default='')
     args = ap.parse_args()
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
     seeds = [int(x.strip()) for x in args.seeds.split(',') if x.strip()]
+    variant_filter = [x.strip() for x in args.variants.split(',') if x.strip()] or None
     os.makedirs(LOG_DIR, exist_ok=True)
     os.makedirs(SAVE_ROOT, exist_ok=True)
 
-    jobs = build_jobs(seeds)
+    jobs = build_jobs(seeds, variant_filter=variant_filter)
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'])]
     done_init = len(jobs) - len(todo)
     print(
@@ -157,6 +161,9 @@ def main():
                 job = q.get_nowait()
             except queue.Empty:
                 return
+            if is_done(job['run_group'], job['job_id']):
+                q.task_done()
+                continue
             t0 = time.time()
             log_path = os.path.join(LOG_DIR, f"{job['job_id']}.log")
             with open(log_path, 'a') as lf:
