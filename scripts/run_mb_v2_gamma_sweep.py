@@ -63,15 +63,17 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, beta=0.5, clip_max=100.0, env_filter=None):
+def build_jobs(seeds, beta=0.5, clip_max=100.0, env_filter=None, extra_f_only=False):
     jobs = []
     btag = 'b0p5_clip100'
     # Ordered highest-signal (H, f) pairs first, covering all f in {0.10, 0.25, 0.50} x H in {1, 5}.
-    mb_variants = [
+    base_variants = [
         ('fwd', 'forward', 1, 0.10, 'f10'),
         ('rev', 'reverse', 1, 0.10, 'f10'),
         ('fwd', 'forward', 5, 0.25, 'f25'),
         ('rev', 'reverse', 5, 0.25, 'f25'),
+    ]
+    extra_variants = [
         ('fwd', 'forward', 5, 0.10, 'f10'),
         ('rev', 'reverse', 5, 0.10, 'f10'),
         ('fwd', 'forward', 1, 0.25, 'f25'),
@@ -81,6 +83,7 @@ def build_jobs(seeds, beta=0.5, clip_max=100.0, env_filter=None):
         ('fwd', 'forward', 5, 0.50, 'f50'),
         ('rev', 'reverse', 5, 0.50, 'f50'),
     ]
+    mb_variants = extra_variants if extra_f_only else (base_variants + extra_variants)
     for seed in seeds:
         for short, env_base, canonical_g in ENVS:
             if env_filter and short not in env_filter:
@@ -89,30 +92,31 @@ def build_jobs(seeds, beta=0.5, clip_max=100.0, env_filter=None):
             ddir = os.path.join(DATASET_ROOT, env_base)
             for g in GAMMAS:
                 gt = g_tag(g)
-                # 1. Base IQL (real data only)
-                rg_iql = f'iql_gamma_{gt}_{env_name}'
-                jid_iql = f'gam-iql-{gt}-{short}-s{seed}'
-                cmd_iql = [
-                    VENV_PY, 'main.py',
-                    '--agent=agents/iql.py',
-                    f'--env_name={env_name}',
-                    f'--dataset_dir={ddir}',
-                    f'--save_dir={SAVE_ROOT}',
-                    f'--run_group={rg_iql}',
-                    f'--job_id={jid_iql}',
-                    f'--seed={seed}',
-                    '--offline_steps=1000000',
-                    '--eval_interval=100000',
-                    '--eval_episodes=15',
-                    '--save_interval=250000',
-                    '--keep_last_checkpoint_only=True',
-                    '--delete_checkpoints_on_finish=True',
-                    '--video_episodes=0',
-                    '--wandb_mode=offline',
-                    '--normalize_obs=False',
-                    f'--agent.discount={g}',
-                ]
-                jobs.append(dict(run_group=rg_iql, job_id=jid_iql, seed=seed, canonical_beta_rg=None, cmd=cmd_iql))
+                if not extra_f_only:
+                    # 1. Base IQL (real data only)
+                    rg_iql = f'iql_gamma_{gt}_{env_name}'
+                    jid_iql = f'gam-iql-{gt}-{short}-s{seed}'
+                    cmd_iql = [
+                        VENV_PY, 'main.py',
+                        '--agent=agents/iql.py',
+                        f'--env_name={env_name}',
+                        f'--dataset_dir={ddir}',
+                        f'--save_dir={SAVE_ROOT}',
+                        f'--run_group={rg_iql}',
+                        f'--job_id={jid_iql}',
+                        f'--seed={seed}',
+                        '--offline_steps=1000000',
+                        '--eval_interval=100000',
+                        '--eval_episodes=15',
+                        '--save_interval=250000',
+                        '--keep_last_checkpoint_only=True',
+                        '--delete_checkpoints_on_finish=True',
+                        '--video_episodes=0',
+                        '--wandb_mode=offline',
+                        '--normalize_obs=False',
+                        f'--agent.discount={g}',
+                    ]
+                    jobs.append(dict(run_group=rg_iql, job_id=jid_iql, seed=seed, canonical_beta_rg=None, cmd=cmd_iql))
 
                 # 2-5. MB-IQL v2 (Fwd/Rev x H=1 f=0.10, H=5 f=0.25)
                 for dtag, direction, H, f_val, f_tag in mb_variants:
@@ -172,6 +176,7 @@ def main():
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--seeds', type=str, default='0')
     ap.add_argument('--envs', type=str, default='')
+    ap.add_argument('--extra_f_only', action='store_true')
     args = ap.parse_args()
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
     seeds = [int(x.strip()) for x in args.seeds.split(',') if x.strip()]
@@ -179,7 +184,7 @@ def main():
     os.makedirs(LOG_DIR, exist_ok=True)
     os.makedirs(SAVE_ROOT, exist_ok=True)
 
-    jobs = build_jobs(seeds, env_filter=env_filter)
+    jobs = build_jobs(seeds, env_filter=env_filter, extra_f_only=args.extra_f_only)
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'], j['seed'], j['canonical_beta_rg'])]
     done_init = len(jobs) - len(todo)
     print(
