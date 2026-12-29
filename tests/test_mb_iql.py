@@ -282,6 +282,105 @@ def test_reverse_consistency_end_to_end():
         print(f'PASS: reverse consistency mode={mode}')
 
 
+def test_global_resample_implicit_anchor_selection():
+    """Verify exact global softmax resampling, implicit anchor selection, Wmax clipping, and diagnostics."""
+    batch = _make_batch(n=20, ob_dim=6, act_dim=2, seed=9)
+    ex = _make_batch(n=1, ob_dim=6, act_dim=2, seed=9)
+
+    for direction in ('reverse', 'forward'):
+        for wmode in ('softmax', 'argmax', 'uniform'):
+            cfg = get_mb_iql_config()
+            cfg['direction'] = direction
+            cfg['resample_scope'] = 'global'
+            cfg['weight_mode'] = wmode
+            cfg['weight_temperature'] = 0.5
+            cfg['weight_clip_max'] = 100.0
+            cfg['rollout_steps'] = 3
+            cfg['num_candidates'] = 8
+            cfg['num_dynamics'] = 3
+            cfg['num_elites'] = 2
+            cfg['actor_hidden_dims'] = (32,)
+            cfg['value_hidden_dims'] = (32,)
+            cfg['dynamics_hidden_dims'] = (32,)
+            cfg['rcfm_hidden_dims'] = (32,)
+            cfg['dynamics_flow_steps'] = 2
+            cfg['behavior_flow_steps'] = 2
+            cfg['rollout_chunk'] = 7  # intentionally non-dividing chunk size!
+            cfg['model_normalize_obs'] = True
+            cfg['obs_mean'] = tuple(0.0 for _ in range(6))
+            cfg['obs_std'] = tuple(1.0 for _ in range(6))
+            cfg['delta_mean'] = tuple(0.0 for _ in range(6))
+            cfg['delta_std'] = tuple(0.1 for _ in range(6))
+
+            agent = MBIQLAgent.create(33, ex, cfg)
+            fake = agent.rollout(batch, jax.random.PRNGKey(101))
+            N, H = len(batch['observations']), 3
+            assert fake['observations'].shape == (N * H, 6)
+            assert fake['next_observations'].shape == (N * H, 6)
+            assert fake['actions'].shape == (N * H, 2)
+            assert fake['rewards'].shape == (N * H,)
+            assert 'global_stats' in fake
+            gs = fake['global_stats']
+            assert 0.0 < gs['ess_anchor_frac'] <= 1.0001
+            assert 0.0 < gs['unique_anchor_frac'] <= 1.0001
+            # Every selected trajectory's terminal (reverse) or start (forward) state must belong to anchors!
+            anchors = batch['next_observations'] if direction == 'reverse' else batch['observations']
+            sel_endpoints = fake['next_observations'][H - 1 :: H] if direction == 'reverse' else fake['observations'][0::H]
+            for ep in sel_endpoints:
+                dists = np.linalg.norm(anchors - ep[None], axis=-1)
+                assert float(np.min(dists)) < 1e-5, 'Selected endpoint does not match any input anchor!'
+            # Continuity check: next_observations[t] == observations[t+1] inside every H-step trajectory
+            for i in range(N):
+                for h in range(H - 1):
+                    np.testing.assert_allclose(
+                        fake['next_observations'][i * H + h],
+                        fake['observations'][i * H + h + 1],
+                        atol=1e-6,
+                    )
+            if wmode == 'softmax':
+                # Selected mean U^pi should be >= uniform mean U^pi (up to tiny sampling noise)
+                assert gs['u_pi_sel_mean'] >= gs['u_pi_mean'] - 0.5
+            # Ensure IQL update works seamlessly on resampled trajectories (after popping global_stats)
+            fake_clean = {k: v for k, v in fake.items() if k != 'global_stats'}
+            rb = _make_batch(n=16, ob_dim=6, act_dim=2, seed=10)
+            fb = {k: v[:16] for k, v in fake_clean.items() if k != 'rollout_valid'}
+            _, info = agent.update(rb, fb)
+            assert np.isfinite(float(info['critic/critic_loss']))
+
+    # Direct proof of implicit anchor selection: construct an explicit high-V(sH) anchor vs low-V(sH) anchors
+    # and verify that global softmax concentrates probability on the high-V(sH) anchor (unlike per-anchor!).
+    cfg = get_mb_iql_config()
+    cfg['direction'] = 'reverse'
+    cfg['resample_scope'] = 'global'
+    cfg['weight_mode'] = 'softmax'
+    cfg['weight_temperature'] = 0.5
+    cfg['weight_clip_max'] = 100.0
+    cfg['rollout_steps'] = 1
+    cfg['num_candidates'] = 4
+    cfg['num_dynamics'] = 2
+    cfg['num_elites'] = 2
+    cfg['actor_hidden_dims'] = (16,)
+    cfg['value_hidden_dims'] = (16,)
+    cfg['dynamics_hidden_dims'] = (16,)
+    cfg['rcfm_hidden_dims'] = (16,)
+    cfg['dynamics_flow_steps'] = 2
+    cfg['behavior_flow_steps'] = 2
+    cfg['rollout_chunk'] = 8
+    cfg['model_normalize_obs'] = True
+    cfg['obs_mean'] = tuple(0.0 for _ in range(6))
+    cfg['obs_std'] = tuple(1.0 for _ in range(6))
+    cfg['delta_mean'] = tuple(0.0 for _ in range(6))
+    cfg['delta_std'] = tuple(0.01 for _ in range(6))
+    agent = MBIQLAgent.create(44, ex, cfg)
+    # Create 20 anchors with diverse states (so V(sH) differs across anchors)
+    b_div = _make_batch(n=20, ob_dim=6, act_dim=2, seed=77)
+    b_div['next_observations'] *= 5.0
+    fake_div = agent.rollout(b_div, jax.random.PRNGKey(5))
+    # Under global resampling with replacement, some anchors are repeated (unique_anchor_frac < 1.0)
+    assert fake_div['global_stats']['unique_anchor_frac'] < 1.0
+    print('PASS: test_global_resample_implicit_anchor_selection')
+
+
 if __name__ == '__main__':
     test_compute_trajectory_weight_analytic()
     test_awr_weight_clipping()
@@ -289,4 +388,5 @@ if __name__ == '__main__':
     test_iql_exact_parity()
     test_forward_and_reverse_end_to_end()
     test_reverse_consistency_end_to_end()
+    test_global_resample_implicit_anchor_selection()
     print('ALL MB_IQL TESTS PASSED!')

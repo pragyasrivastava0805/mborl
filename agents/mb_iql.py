@@ -451,8 +451,8 @@ class MBIQLAgent(IQLAgent):
     # --- Trajectory-weighted forward & reverse rollouts ---
 
     @partial(jax.jit, static_argnames=())
-    def _rollout_chunk(self, anchor_ob, value_goals, actor_goals, rng, fwd_params=None, fwd_elites=None):
-        """Generate K candidate H-step trajectories per uniform anchor and resample via U^pi(eta)."""
+    def _rollout_chunk_candidates(self, anchor_ob, value_goals, actor_goals, rng, fwd_params=None, fwd_elites=None):
+        """Generate K candidate H-step trajectories per anchor and compute U^pi(eta) and optional consistency."""
         B, D = anchor_ob.shape
         K = int(self.config['num_candidates'])
         H = int(self.config['rollout_steps'])
@@ -477,7 +477,7 @@ class MBIQLAgent(IQLAgent):
             r_t, m_t = _predict_reward_and_mask(eval_model, s_t, v_goals, a, self.config)
             return s_other, (s_t, a, r_t, m_t, s_tp1)
 
-        rng, scan_rng, cons_rng, sample_rng = jax.random.split(rng, 4)
+        rng, scan_rng, cons_rng = jax.random.split(rng, 3)
         step_rngs = jax.random.split(scan_rng, H)
         _, (obs_seq, act_seq, rew_seq, mask_seq, next_obs_seq) = jax.lax.scan(step_fn, anchor, step_rngs)
 
@@ -494,8 +494,8 @@ class MBIQLAgent(IQLAgent):
         u_pi, valid_seq = compute_trajectory_weight(
             s0, sH, rew_seq, mask_seq, v_fn, float(self.config['discount'])
         )
+        v_anchor = v_fn(s0 if is_forward else sH)[:, 0]  # (B,)
 
-        # Optional forward-model consistency filtering for reverse rollouts.
         cons_mode = self.config.get('consistency_mode', 'none')
         use_consistency = (not is_forward) and (fwd_params is not None) and (cons_mode not in ('none', '', None))
         keep_mask = None
@@ -520,6 +520,22 @@ class MBIQLAgent(IQLAgent):
                 threshold=self.config.get('consistency_threshold', 0.0),
                 penalty=self.config.get('consistency_penalty', 0.0),
             )
+        # Compact state tensor (H+1, B, K, D) avoids storing obs_seq and next_obs_seq separately.
+        states_seq = jnp.concatenate([obs_seq, next_obs_seq[-1:]], axis=0)
+        return states_seq, act_seq, rew_seq, mask_seq, valid_seq, u_pi, v_anchor, keep_mask, c_err
+
+    @partial(jax.jit, static_argnames=())
+    def _rollout_chunk(self, anchor_ob, value_goals, actor_goals, rng, fwd_params=None, fwd_elites=None):
+        """Generate K candidate H-step trajectories per uniform anchor and resample per-anchor via U^pi(eta)."""
+        B, D = anchor_ob.shape
+        K = int(self.config['num_candidates'])
+        H = int(self.config['rollout_steps'])
+        rng, cand_rng, sample_rng = jax.random.split(rng, 3)
+        states_seq, act_seq, rew_seq, mask_seq, valid_seq, u_pi, _, keep_mask, c_err = (
+            self._rollout_chunk_candidates(anchor_ob, value_goals, actor_goals, cand_rng, fwd_params, fwd_elites)
+        )
+        obs_seq = states_seq[:-1]
+        next_obs_seq = states_seq[1:]
 
         # Sample one trajectory k* per anchor with probability proportional to exp(U^pi(eta) / beta),
         # optionally with AWR-style clipping: p_k proportional to min(exp(U^pi(eta) / beta), weight_clip_max).
@@ -566,12 +582,166 @@ class MBIQLAgent(IQLAgent):
             out['actor_goals'] = jnp.repeat(actor_goals, H, axis=0)
         return out
 
+    def _rollout_global(self, anchors, v_goals, a_goals, rng, consistency_model=None):
+        """Exact global trajectory selection across all N x K candidates (implicit anchor selection).
+
+        Computes unnormalized clipped log-weights log min(exp(U^pi(eta_{i,k}) / beta), Wmax)
+        across all N anchors x K candidates, normalizes GLOBALLY across all N * K trajectories,
+        and resamples N trajectories with replacement. Because normalization is global, V(s_H)
+        does not cancel in reverse rollouts and high-advantage anchors are implicitly upweighted.
+        """
+        N, D = anchors.shape
+        K = int(self.config['num_candidates'])
+        H = int(self.config['rollout_steps'])
+        chunk = int(self.config['rollout_chunk'])
+        fwd_params, fwd_elites = consistency_model if consistency_model is not None else (None, None)
+
+        states_parts, act_parts, rew_parts, mask_parts, valid_parts = [], [], [], [], []
+        u_parts, v_anc_parts, keep_parts, cerr_parts = [], [], [], []
+        for start in range(0, N, chunk):
+            end = min(start + chunk, N)
+            rng, chunk_rng = jax.random.split(rng)
+            vg = None if v_goals is None else v_goals[start:end]
+            ag = None if a_goals is None else a_goals[start:end]
+            st_s, ac_s, rw_s, mk_s, vd_s, u_c, va_c, km_c, ce_c = self._rollout_chunk_candidates(
+                anchors[start:end], vg, ag, chunk_rng, fwd_params=fwd_params, fwd_elites=fwd_elites
+            )
+            # Transpose (H[+1], B, K, ...) -> (B, K, H[+1], ...) for contiguous global indexing
+            states_parts.append(np.asarray(jnp.transpose(st_s, (1, 2, 0, 3))))
+            act_parts.append(np.asarray(jnp.transpose(ac_s, (1, 2, 0, 3))))
+            rew_parts.append(np.asarray(jnp.transpose(rw_s, (1, 2, 0))))
+            mask_parts.append(np.asarray(jnp.transpose(mk_s, (1, 2, 0))))
+            valid_parts.append(np.asarray(jnp.transpose(vd_s, (1, 2, 0))))
+            u_parts.append(np.asarray(u_c))
+            v_anc_parts.append(np.asarray(va_c))
+            if km_c is not None:
+                keep_parts.append(np.asarray(km_c))
+                cerr_parts.append(np.asarray(ce_c))
+
+        u_all = np.concatenate(u_parts, axis=0).astype(np.float64)        # (N, K)
+        v_anc_all = np.concatenate(v_anc_parts, axis=0).astype(np.float64)  # (N,)
+        keep_all = np.concatenate(keep_parts, axis=0) if keep_parts else None
+        cerr_all = np.concatenate(cerr_parts, axis=0) if cerr_parts else None
+
+        tau = float(self.config['weight_temperature'])
+        clip_max = float(self.config.get('weight_clip_max', 0.0))
+        weight_mode = self.config['weight_mode']
+
+        rng_seed = int(jax.random.randint(rng, (), 0, 2**31 - 1))
+        np_rng = np.random.default_rng(rng_seed)
+        flat_u = u_all.reshape(-1)
+        flat_keep = keep_all.reshape(-1) if keep_all is not None else None
+        frac_clipped = 0.0
+
+        if weight_mode == 'argmax' or tau <= 0.0:
+            scores = np.where(flat_keep, flat_u, -1e18) if flat_keep is not None else flat_u
+            # Deterministic top-N trajectories globally across N * K
+            sel_flat = np.argpartition(scores, -N)[-N:]
+            probs = np.zeros_like(flat_u)
+            probs[sel_flat] = 1.0 / N
+        elif weight_mode == 'uniform':
+            if flat_keep is not None:
+                valid_w = flat_keep.astype(np.float64)
+                probs = valid_w / np.maximum(valid_w.sum(), 1.0)
+            else:
+                probs = np.full(N * K, 1.0 / (N * K), dtype=np.float64)
+            sel_flat = np_rng.choice(N * K, size=N, replace=True, p=probs)
+        else:
+            logits = flat_u / tau
+            if clip_max > 0.0:
+                log_c = np.log(clip_max)
+                frac_clipped = float(np.mean(logits > log_c))
+                logits = np.minimum(logits, log_c)
+            if flat_keep is not None:
+                valid_logits = np.where(flat_keep, logits, -1e18)
+                lmax = float(np.max(valid_logits))
+                w = np.where(flat_keep, np.exp(np.clip(logits - lmax, -700.0, 0.0)), 0.0)
+            else:
+                lmax = float(np.max(logits))
+                w = np.exp(np.clip(logits - lmax, -700.0, 0.0))
+            probs = w / np.maximum(w.sum(), 1e-30)
+            sel_flat = np_rng.choice(N * K, size=N, replace=True, p=probs)
+
+        sel_i = sel_flat // K
+        sel_k = sel_flat % K
+
+        # Diagnostics: effective sample sizes & implicit anchor value shift
+        ess_traj = float(1.0 / np.maximum(np.sum(probs * probs), 1e-30))
+        anchor_probs = probs.reshape(N, K).sum(axis=-1)
+        ess_anchor = float(1.0 / np.maximum(np.sum(anchor_probs * anchor_probs), 1e-30))
+        unique_anchors = int(len(np.unique(sel_i)))
+        v_anc_uniform = float(np.mean(v_anc_all))
+        v_anc_selected = float(np.mean(v_anc_all[sel_i]))
+
+        # Gather selected N trajectories across chunks without concatenating full 800k state arrays
+        states_all = np.concatenate(states_parts, axis=0)  # (N, K, H+1, D)
+        del states_parts
+        sel_states = states_all[sel_i, sel_k]              # (N, H+1, D)
+        del states_all
+        sel_obs = sel_states[:, :-1, :].reshape(N * H, D)
+        sel_next = sel_states[:, 1:, :].reshape(N * H, D)
+        del sel_states
+
+        act_all = np.concatenate(act_parts, axis=0)
+        del act_parts
+        sel_act = act_all[sel_i, sel_k].reshape(N * H, -1)
+        del act_all
+
+        rew_all = np.concatenate(rew_parts, axis=0)
+        del rew_parts
+        sel_rew = rew_all[sel_i, sel_k].reshape(N * H)
+        del rew_all
+
+        mask_all = np.concatenate(mask_parts, axis=0)
+        del mask_parts
+        sel_mask = mask_all[sel_i, sel_k].reshape(N * H)
+        del mask_all
+
+        valid_all = np.concatenate(valid_parts, axis=0)
+        del valid_parts
+        sel_valid = valid_all[sel_i, sel_k].reshape(N * H)
+        del valid_all
+
+        out = dict(
+            observations=sel_obs,
+            actions=sel_act,
+            rewards=sel_rew,
+            masks=sel_mask,
+            next_observations=sel_next,
+            rollout_valid=sel_valid,
+            global_stats=dict(
+                ess_traj=ess_traj,
+                ess_traj_frac=ess_traj / N,
+                ess_anchor=ess_anchor,
+                ess_anchor_frac=ess_anchor / N,
+                unique_anchor_frac=unique_anchors / N,
+                frac_clipped=frac_clipped,
+                v_anchor_uniform=v_anc_uniform,
+                v_anchor_selected=v_anc_selected,
+                v_anchor_shift=v_anc_selected - v_anc_uniform,
+                u_pi_mean=float(np.mean(flat_u)),
+                u_pi_p95=float(np.percentile(flat_u, 95)),
+                u_pi_sel_mean=float(np.mean(flat_u[sel_flat])),
+            ),
+        )
+        if cerr_all is not None:
+            out['consistency_err_all'] = cerr_all
+            out['consistency_err_sel'] = cerr_all[sel_i, sel_k]
+            out['consistency_keep_rate'] = np.mean(keep_all.astype(np.float32), axis=-1)
+        if v_goals is not None:
+            out['value_goals'] = np.repeat(v_goals[sel_i], H, axis=0)
+        if a_goals is not None:
+            out['actor_goals'] = np.repeat(a_goals[sel_i], H, axis=0)
+        return out
+
     def rollout(self, batch, rng, consistency_model=None):
         """Chunked uniform-anchor rollout interface expected by main_mbpo.py."""
         anchor_key = 'observations' if self.config['direction'] == 'forward' else 'next_observations'
         anchors = np.asarray(batch[anchor_key])
         v_goals = np.asarray(batch['value_goals']) if 'value_goals' in batch else None
         a_goals = np.asarray(batch['actor_goals']) if 'actor_goals' in batch else None
+        if self.config.get('resample_scope', 'per_anchor') == 'global':
+            return self._rollout_global(anchors, v_goals, a_goals, rng, consistency_model=consistency_model)
         chunk = int(self.config['rollout_chunk'])
         fwd_params, fwd_elites = consistency_model if consistency_model is not None else (None, None)
         parts = []
@@ -717,6 +887,7 @@ def get_config():
             weight_temperature=1.0,        # Temperature beta in exp(U^pi(eta) / beta)
             weight_clip_max=0.0,           # Optional AWR-style max weight clip (<=0 disables; e.g. 100.0)
             weight_mode='softmax',         # 'softmax' | 'argmax' | 'uniform'
+            resample_scope='per_anchor',   # 'per_anchor' (1 per anchor) or 'global' (pooled across N x K -> implicit anchor selection)
             consistency_mode='none',       # 'none' | 'step' | 'step_mean' | 'cycle' | 'cycle_end'
             consistency_keep_frac=0.5,     # Keep top fraction of most forward-consistent candidates per anchor
             consistency_threshold=0.0,     # Optional absolute standardized NRMSE cutoff (<=0 disables)

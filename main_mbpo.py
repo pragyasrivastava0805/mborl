@@ -341,8 +341,23 @@ def main(_):
         if FLAGS.job_id:
             with open(f'wandb_id/step_{FLAGS.job_id}', 'w') as F: F.write('0')
 
+    rollout_stats_logger = None
+    if config.get('resample_scope', 'per_anchor') == 'global':
+        rollout_stats_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'rollout_stats.csv'), append=(epoch > 0))
+
     def add_rollouts(buffer, fake_batch, step=0):
         # Rollouts are already in normalized model coordinates; add them without rescaling.
+        g_stats = fake_batch.pop('global_stats', None)
+        if g_stats is not None:
+            if rollout_stats_logger is not None:
+                rollout_stats_logger.log(g_stats, step=step)
+            print(
+                f"[global resample step={step}] ess_anc={100.0*g_stats['ess_anchor_frac']:.1f}% "
+                f"uniq_anc={100.0*g_stats['unique_anchor_frac']:.1f}% clip={100.0*g_stats['frac_clipped']:.1f}% "
+                f"V_anc: unif={g_stats['v_anchor_uniform']:.2f} -> sel={g_stats['v_anchor_selected']:.2f} "
+                f"(+{g_stats['v_anchor_shift']:.2f}) U_sel={g_stats['u_pi_sel_mean']:.3f}",
+                flush=True,
+            )
         fake_batch = {k: np.asarray(v) for k, v in fake_batch.items()}
         fake_batch.pop('step_next_observations', None)
         fake_batch.pop('anchor_log_w', None)
