@@ -33,13 +33,19 @@ ENVS = [
     ('pm_m', 'pointmaze-medium-stitch-v0', 0.99),
 ]
 
-# Ordered by highest causal signal first (H=5 f=0.25 where AntMaze has 21% > real p95 tail).
+# Ordered by highest causal signal first:
+# Tuple: (mode, keep_frac, val_pct, ctag, H, f_val, f_tag)
 VARIANTS = [
-    ('step', 0.50, 'step_k50', 5, 0.25, 'f25'),
-    ('step', 0.25, 'step_k25', 5, 0.25, 'f25'),
-    ('cycle', 0.50, 'cycle_k50', 5, 0.25, 'f25'),
-    ('step', 0.50, 'step_k50', 5, 0.50, 'f50'),
-    ('step', 0.50, 'step_k50', 1, 0.25, 'f25'),
+    ('step', 1.00, 95.0, 'step_p95', 5, 0.25, 'f25'),
+    ('step', 1.00, 90.0, 'step_p90', 5, 0.25, 'f25'),
+    ('cycle', 1.00, 95.0, 'cycle_p95', 5, 0.25, 'f25'),
+    ('step', 1.00, 95.0, 'step_p95', 5, 0.50, 'f50'),
+    ('step', 1.00, 95.0, 'step_p95', 1, 0.25, 'f25'),
+    ('step', 0.50, 0.0, 'step_k50', 5, 0.25, 'f25'),
+    ('step', 0.25, 0.0, 'step_k25', 5, 0.25, 'f25'),
+    ('cycle', 0.50, 0.0, 'cycle_k50', 5, 0.25, 'f25'),
+    ('step', 0.50, 0.0, 'step_k50', 5, 0.50, 'f50'),
+    ('step', 0.50, 0.0, 'step_k50', 1, 0.25, 'f25'),
 ]
 
 
@@ -60,7 +66,7 @@ def build_jobs(seeds, beta=0.5, clip_max=100.0, variant_filter=None):
     jobs = []
     btag = 'b0p5_clip100'
     for seed in seeds:
-        for mode, keep_frac, ctag, H, f_val, f_tag in VARIANTS:
+        for mode, keep_frac, val_pct, ctag, H, f_val, f_tag in VARIANTS:
             if variant_filter and ctag not in variant_filter:
                 continue
             for short, env_base, discount in ENVS:
@@ -106,6 +112,7 @@ def build_jobs(seeds, beta=0.5, clip_max=100.0, variant_filter=None):
                     f'--agent.weight_clip_max={clip_max}',
                     f'--agent.consistency_mode={mode}',
                     f'--agent.consistency_keep_frac={keep_frac}',
+                    f'--agent.consistency_val_percentile={val_pct}',
                     '--agent.rollout_chunk=1024',
                     '--agent.model_normalize_obs=True',
                     '--agent.model_lr_schedule=cosine',

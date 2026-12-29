@@ -178,12 +178,60 @@ def main(_):
     if FLAGS.consistency_restore_path is not None:
         fwd_agent = restore_agent(agent, FLAGS.consistency_restore_path, FLAGS.consistency_restore_epoch)
         consistency_model = (fwd_agent._eval_model().params, fwd_agent.elites)
+        val_pct = float(agent.config.get('consistency_val_percentile', 0.0))
+        cons_mode = agent.config.get('consistency_mode', 'none')
+        if val_pct > 0.0 and cons_mode not in ('none', '', None):
+            import jax.numpy as jnp
+            from agents.mb_iql import compute_forward_consistency_error
+            H_cal = int(agent.config['rollout_steps'])
+            vd = val_dataset.dataset._dict
+            if 'terminals' in vd:
+                terms = np.nonzero(vd['terminals'] > 0)[0]
+                inits = np.concatenate([[0], terms[:-1] + 1])
+                starts = []
+                for a_i, b_i in zip(inits, terms):
+                    if b_i - a_i >= H_cal + 1:
+                        starts.extend(range(a_i, b_i - H_cal))
+                starts = np.random.default_rng(FLAGS.seed).choice(
+                    np.asarray(starts), size=min(512, len(starts)), replace=False
+                )
+                cal_obs = np.stack([vd['observations'][starts + h] for h in range(H_cal)], axis=0)[:, :, None, :].astype(np.float32)
+                cal_act = np.stack([vd['actions'][starts + h] for h in range(H_cal)], axis=0)[:, :, None, :].astype(np.float32)
+                cal_nxt = np.stack([vd['observations'][starts + h + 1] for h in range(H_cal)], axis=0)[:, :, None, :].astype(np.float32)
+            else:
+                cal_b = val_dataset.sample(512)
+                cal_obs = cal_b['observations'][None, :, None, :].astype(np.float32)
+                cal_act = cal_b['actions'][None, :, None, :].astype(np.float32)
+                cal_nxt = cal_b['next_observations'][None, :, None, :].astype(np.float32)
+            cal_valid = np.ones((cal_obs.shape[0], cal_obs.shape[1], 1), dtype=np.float32)
+            fwd_eval_model = agent.model.replace(params=consistency_model[0])
+            real_errs = np.asarray(
+                compute_forward_consistency_error(
+                    fwd_eval_model,
+                    consistency_model[1],
+                    jnp.asarray(cal_obs),
+                    jnp.asarray(cal_act),
+                    jnp.asarray(cal_nxt),
+                    jnp.asarray(cal_valid),
+                    agent.config,
+                    jax.random.PRNGKey(FLAGS.seed + 1337),
+                    mode=cons_mode,
+                )
+            ).ravel()
+            auto_thresh = float(np.percentile(real_errs, val_pct))
+            agent = agent.replace(config=agent.config.copy({'consistency_threshold': auto_thresh}))
+            print(
+                f"[consistency calibration] mode={cons_mode} H={H_cal} n_val={len(real_errs)} "
+                f"real_p50={float(np.median(real_errs)):.5f} real_p{val_pct:g}={auto_thresh:.5f}",
+                flush=True,
+            )
         del fwd_agent
         consistency_logger = CsvLogger(os.path.join(FLAGS.save_dir, 'consistency.csv'), append=(epoch > 0))
         print(
             f"Loaded forward consistency model from {FLAGS.consistency_restore_path} "
-            f"(mode={config.get('consistency_mode', 'none')}, keep_frac={config.get('consistency_keep_frac', 0.5)}, "
-            f"threshold={config.get('consistency_threshold', 0.0)}, penalty={config.get('consistency_penalty', 0.0)})",
+            f"(mode={agent.config.get('consistency_mode', 'none')}, keep_frac={agent.config.get('consistency_keep_frac', 0.5)}, "
+            f"threshold={agent.config.get('consistency_threshold', 0.0):.5f}, val_pct={val_pct:g}, "
+            f"penalty={agent.config.get('consistency_penalty', 0.0)})",
             flush=True,
         )
 
@@ -288,6 +336,7 @@ def main(_):
         fake_batch.pop('anchor_log_w', None)
         c_all = fake_batch.pop('consistency_err_all', None)
         c_sel = fake_batch.pop('consistency_err_sel', None)
+        c_keep = fake_batch.pop('consistency_keep_rate', None)
         if c_all is not None and c_sel is not None:
             c_stats = {
                 'consistency/all_mean': float(np.mean(c_all)),
@@ -296,12 +345,13 @@ def main(_):
                 'consistency/sel_mean': float(np.mean(c_sel)),
                 'consistency/sel_p50': float(np.median(c_sel)),
                 'consistency/sel_p95': float(np.percentile(c_sel, 95)),
+                'consistency/keep_rate': float(np.mean(c_keep)) if c_keep is not None else 1.0,
             }
             if consistency_logger is not None:
                 consistency_logger.log(c_stats, step=step)
             print(
-                f"[consistency step={step}] all_mean={c_stats['consistency/all_mean']:.4f} "
-                f"sel_mean={c_stats['consistency/sel_mean']:.4f} "
+                f"[consistency step={step}] keep={100.0*c_stats['consistency/keep_rate']:.1f}% "
+                f"all_mean={c_stats['consistency/all_mean']:.4f} sel_mean={c_stats['consistency/sel_mean']:.4f} "
                 f"all_p95={c_stats['consistency/all_p95']:.4f} sel_p95={c_stats['consistency/sel_p95']:.4f}",
                 flush=True,
             )

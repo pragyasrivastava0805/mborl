@@ -559,6 +559,7 @@ class MBIQLAgent(IQLAgent):
         if c_err is not None:
             out['consistency_err_all'] = c_err
             out['consistency_err_sel'] = c_err[b_idx, k_star]
+            out['consistency_keep_rate'] = jnp.mean(keep_mask.astype(jnp.float32), axis=-1)
         if value_goals is not None:
             out['value_goals'] = jnp.repeat(value_goals, H, axis=0)
         if actor_goals is not None:
@@ -719,6 +720,7 @@ def get_config():
             consistency_mode='none',       # 'none' | 'step' | 'step_mean' | 'cycle' | 'cycle_end'
             consistency_keep_frac=0.5,     # Keep top fraction of most forward-consistent candidates per anchor
             consistency_threshold=0.0,     # Optional absolute standardized NRMSE cutoff (<=0 disables)
+            consistency_val_percentile=0.0,  # If >0 (e.g. 95.0), auto-calibrate threshold from real val trajectories
             consistency_penalty=0.0,       # Optional soft consistency penalty subtracted from U^pi (<=0 disables)
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
             rollout_chunk=1024,
