@@ -200,3 +200,27 @@ def restore_agent(agent, restore_path, restore_epoch):
     print(f'Restored from {restore_path}')
 
     return agent
+
+
+def restore_model(agent, restore_path, restore_epoch):
+    """Restore only the pretrained world model (`model` and `elites`) into an agent.
+
+    Allows sharing a single pretrained Gaussian dynamics ensemble across different
+    model-based offline RL agents (MOPO, MOReL, COMBO, MOBILE) whose policy/critic
+    `network` PyTrees differ while their `model` ModuleDict is identical.
+    """
+    candidates = glob.glob(restore_path)
+    assert len(candidates) == 1, f'Found {len(candidates)} candidates: {candidates}'
+    ckpt_path = candidates[0] + f'/params_{restore_epoch}.pkl'
+
+    with open(ckpt_path, 'rb') as f:
+        load_dict = pickle.load(f)
+
+    saved_agent = load_dict['agent']
+    restored_model = flax.serialization.from_state_dict(agent.model, saved_agent['model'])
+    updates = dict(model=restored_model)
+    if hasattr(agent, 'elites') and 'elites' in saved_agent:
+        updates['elites'] = flax.serialization.from_state_dict(agent.elites, saved_agent['elites'])
+    agent = agent.replace(**updates)
+    print(f'Restored model+elites from {ckpt_path}')
+    return agent

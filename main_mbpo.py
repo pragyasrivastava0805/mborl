@@ -17,7 +17,7 @@ from agents import agents
 from envs.env_utils import make_env_and_datasets
 from utils.datasets import Dataset, ReplayBuffer, CDataset, NStepCDataset, GCDataset, HGCDataset, ACGCDataset, normalize, unnormalize
 from utils.evaluation import evaluate
-from utils.flax_utils import restore_agent, save_agent
+from utils.flax_utils import restore_agent, restore_model, save_agent
 from utils.log_utils import CsvLogger, get_exp_name, get_flag_dict, get_wandb_video, setup_wandb
 
 FLAGS = flags.FLAGS
@@ -35,6 +35,7 @@ flags.DEFINE_integer('num_datasets', None, 'Number of datasets to use.')
 flags.DEFINE_string('save_dir', 'exp/', 'Save directory.')
 flags.DEFINE_string('restore_path', None, 'Restore path.')
 flags.DEFINE_integer('restore_epoch', None, 'Restore epoch.')
+flags.DEFINE_boolean('restore_model_only', False, 'If True, restore only world model+elites from restore_path (fresh policy/critic).')
 flags.DEFINE_string('consistency_restore_path', None, 'Optional forward world model restore path for reverse rollout consistency filtering.')
 flags.DEFINE_integer('consistency_restore_epoch', 0, 'Epoch to load from consistency_restore_path.')
 
@@ -170,7 +171,18 @@ def main(_):
             epoch = int(F.read())
         agent = restore_agent(agent, FLAGS.save_dir, epoch)
     elif FLAGS.restore_path is not None:
-        agent = restore_agent(agent, FLAGS.restore_path, FLAGS.restore_epoch)
+        if FLAGS.restore_model_only:
+            agent = restore_model(agent, FLAGS.restore_path, FLAGS.restore_epoch)
+            if hasattr(agent, 'usad_thresh') and hasattr(agent, 'select_elites'):
+                holdout_batch = val_dataset.sample(config['model_holdout_size'])
+                agent, h_info = agent.select_elites(holdout_batch)
+                print(
+                    f"[model_only restore] calibrated usad_thresh={float(agent.usad_thresh):.5f} "
+                    f"elite_mse={float(h_info['holdout/elite_mse']):.6f}",
+                    flush=True,
+                )
+        else:
+            agent = restore_agent(agent, FLAGS.restore_path, FLAGS.restore_epoch)
 
     # Optional forward world model for consistency-based filtering of reverse rollouts.
     consistency_model = None
