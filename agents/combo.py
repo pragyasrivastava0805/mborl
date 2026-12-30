@@ -1,5 +1,6 @@
 """COMBO (Yu et al., NeurIPS 2021) — Conservative Offline Model-Based Policy Optimization."""
 import copy
+from functools import partial
 from typing import Any
 
 import flax
@@ -13,6 +14,7 @@ from agents.mb_world_model import (
     create_gaussian_model,
     gaussian_model_loss,
     predict_reward_and_mask,
+    run_chunked_rollout,
     sample_gaussian_elites,
     select_gaussian_elites,
 )
@@ -81,7 +83,7 @@ class COMBOAgent(flax.struct.PyTreeNode):
     # ------------------------------------------------------------------ #
 
     @jax.jit
-    def rollout(self, batch, rng):
+    def _rollout_chunk(self, batch, rng):
         H = self.config['rollout_steps']
         init_ob = batch['observations']
         value_goals = batch['value_goals'] if 'value_goals' in batch else None
@@ -107,6 +109,9 @@ class COMBOAgent(flax.struct.PyTreeNode):
             rollout_data['value_goals'] = jnp.repeat(batch['value_goals'][None], H, axis=0)
             rollout_data['actor_goals'] = jnp.repeat(batch['actor_goals'][None], H, axis=0)
         return {k: v.reshape((H * init_ob.shape[0],) + v.shape[2:]) for k, v in rollout_data.items()}
+
+    def rollout(self, batch, rng):
+        return run_chunked_rollout(self._rollout_chunk, batch, rng, int(self.config.get('rollout_chunk', 5000)))
 
     # ------------------------------------------------------------------ #
     # Phase 3: Conservative Policy Evaluation & SAC Improvement
@@ -251,11 +256,12 @@ class COMBOAgent(flax.struct.PyTreeNode):
         self.target_update(new_network, 'critic')
         return self.replace(network=new_network, rng=new_rng), info
 
+    @partial(jax.jit, static_argnames=['mode'])
     def sample_actions(self, observations, goals=None, seed=None, temperature=1.0, mode='test'):
         dist = self.network.select('actor')(observations, goals, temperature=temperature)
         if mode == 'train':
             return dist.sample_and_log_prob(seed=seed)
-        return dist.mode()
+        return jnp.clip(dist.mode(), -1.0, 1.0), {}
 
     @classmethod
     def create(cls, seed, example_batch, config):
@@ -336,6 +342,7 @@ def get_config():
             ob_dim=ml_collections.config_dict.placeholder(int),
             action_dim=ml_collections.config_dict.placeholder(int),
             rollout_steps=1,
+            rollout_chunk=5000,
             beta=1.0,
             dataset_class='CDataset',
             gc_negative=True,

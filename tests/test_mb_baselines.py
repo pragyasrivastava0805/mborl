@@ -12,6 +12,7 @@ from agents.combo import COMBOAgent, get_config as get_combo_config
 from agents.mobile import MOBILEAgent, get_config as get_mobile_config
 from agents.mopo import MOPOAgent, get_config as get_mopo_config
 from agents.morel import MOReLAgent, get_config as get_morel_config
+from utils.evaluation import supply_rng
 from utils.flax_utils import restore_model, save_agent
 
 
@@ -61,11 +62,15 @@ def test_registry_and_single_task_lifecycle():
         assert agent.elites.shape == (cfg.num_elites,)
         assert np.isfinite(float(h_info['holdout/elite_mse']))
 
-        # Rollout
+        # Rollout (both single-chunk and multi-chunk with non-divisible remainder)
         fake_b = agent.rollout(_make_batch(8, seed=3), jax.random.PRNGKey(42))
         assert fake_b['observations'].shape == (8 * cfg.rollout_steps, 6)
         assert fake_b['rewards'].shape == (8 * cfg.rollout_steps,)
         assert fake_b['masks'].shape == (8 * cfg.rollout_steps,)
+        agent_chunked = agent.replace(config=agent.config.copy({'rollout_chunk': 5}))
+        fake_c = agent_chunked.rollout(_make_batch(13, seed=30), jax.random.PRNGKey(43))
+        assert fake_c['observations'].shape == (13 * cfg.rollout_steps, 6)
+        assert np.all(np.isfinite(np.asarray(fake_c['observations'])))
 
         # Policy + critic update using batch_sizes
         real_bs, fake_bs, data_bs = agent.batch_sizes(cfg)
@@ -79,11 +84,15 @@ def test_registry_and_single_task_lifecycle():
         v_loss, v_info = agent.total_loss(rb, fb, grad_params=None)
         assert np.isfinite(float(v_loss)) and np.isfinite(float(v_info['critic/critic_loss']))
 
-        # Action sampling (test & train modes)
-        act_test = agent.sample_actions(ex['observations'], mode='test')
+        # Action sampling (test & train modes, plus evaluate()-style supply_rng unpacking on 1D obs)
+        act_test, act_info = agent.sample_actions(ex['observations'], mode='test')
         act_train, logp = agent.sample_actions(ex['observations'], seed=jax.random.PRNGKey(7), mode='train')
-        assert act_test.shape == (2, 3) and act_train.shape == (2, 3) and logp.shape == (2,)
+        assert act_test.shape == (2, 3) and isinstance(act_info, dict)
+        assert act_train.shape == (2, 3) and logp.shape == (2,)
         assert np.all(np.isfinite(np.asarray(act_test)))
+        actor_fn = supply_rng(agent.sample_actions, rng=jax.random.PRNGKey(9))
+        a1d, info1d = actor_fn(observations=ex['observations'][0], goals=None, temperature=0.0)
+        assert a1d.shape == (3,) and isinstance(info1d, dict) and np.all(np.isfinite(np.asarray(a1d)))
     print('PASS: test_registry_and_single_task_lifecycle')
 
 

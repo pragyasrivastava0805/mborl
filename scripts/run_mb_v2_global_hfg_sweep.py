@@ -57,7 +57,7 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=None, include_mid_h=False):
+def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False):
     btag = 'b' + f'{beta:g}'.replace('.', 'p') + f'_clip{int(clip_max)}'
     # Order highest-signal (H, f) pairs first, symmetric Reverse & Forward
     hf_pairs = [
@@ -81,6 +81,8 @@ def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=Non
                     gt = g_tag(g)
                     for short, env_base, canonical_g in ENVS:
                         if env_filter and short not in env_filter:
+                            continue
+                        if non_canonical_only and abs(g - canonical_g) < 1e-9:
                             continue
                         env_name = env_base.replace('-v0', '-singletask-task1-v0')
                         ddir = os.path.join(DATASET_ROOT, env_base)
@@ -199,6 +201,7 @@ def main():
     ap.add_argument('--envs', type=str, default='')
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
+    ap.add_argument('--non_canonical_only', action='store_true')
     args = ap.parse_args()
 
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
@@ -209,7 +212,13 @@ def main():
     os.makedirs(LOG_DIR, exist_ok=True)
     os.makedirs(SAVE_ROOT, exist_ok=True)
 
-    jobs = build_jobs(seeds, env_filter=env_filter, dir_filter=dir_filter, include_mid_h=args.include_mid_h)
+    jobs = build_jobs(
+        seeds,
+        env_filter=env_filter,
+        dir_filter=dir_filter,
+        include_mid_h=args.include_mid_h,
+        non_canonical_only=args.non_canonical_only,
+    )
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'], j['seed'], j['canonical_w12_rg'])]
     print(
         f'[MB-v2-Global-HFG] seeds={seeds} total={len(jobs)} already_done={len(jobs)-len(todo)} '

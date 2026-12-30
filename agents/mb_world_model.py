@@ -7,6 +7,7 @@ cleanly into MOPO, MOReL, COMBO, and MOBILE via `--restore_model_only=True`.
 """
 import jax
 import jax.numpy as jnp
+import numpy as np
 import optax
 
 from utils.flax_utils import ModuleDict, TrainState
@@ -105,3 +106,17 @@ def predict_reward_and_mask(model, observations, goals, actions, gc_negative):
     else:
         rewards = model.select('reward')(observations, None, actions)
     return rewards, 1.0 - success
+
+
+def run_chunked_rollout(rollout_chunk_fn, batch, rng, chunk_size=5000):
+    """Execute a jitted rollout in fixed-size anchor chunks to bound peak GPU VRAM."""
+    n = batch['observations'].shape[0]
+    if chunk_size <= 0 or n <= chunk_size:
+        return rollout_chunk_fn(batch, rng)
+    chunks = []
+    for start in range(0, n, chunk_size):
+        end = min(start + chunk_size, n)
+        rng, sub_rng = jax.random.split(rng)
+        sub_batch = {k: v[start:end] for k, v in batch.items()}
+        chunks.append(jax.device_get(rollout_chunk_fn(sub_batch, sub_rng)))
+    return {k: np.concatenate([c[k] for c in chunks], axis=0) for k in chunks[0]}
