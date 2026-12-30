@@ -47,8 +47,8 @@ def b_tag(beta, clip_max):
     return 'b' + s.replace('.', 'p') + f'_clip{int(clip_max)}'
 
 
-def is_done(run_group, job_id, seed, canonical_w12_rg=None):
-    if len(glob.glob(os.path.join(SAVE_ROOT, 'scalembrl', run_group, f'*_{job_id}', 'DONE'))) > 0:
+def is_done(save_root, run_group, job_id, seed, canonical_w12_rg=None):
+    if len(glob.glob(os.path.join(save_root, 'scalembrl', run_group, f'*_{job_id}', 'DONE'))) > 0:
         return True
     if seed == 0 and canonical_w12_rg is not None:
         if len(glob.glob(os.path.join(GLOBAL_W12_ROOT, canonical_w12_rg, '*', 'DONE'))) > 0:
@@ -64,7 +64,7 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False):
+def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_root=SAVE_ROOT, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False):
     # Order highest-signal (H, f) pairs first, symmetric Reverse & Forward
     hf_pairs = [
         (5, 0.25, 'f25'),
@@ -77,6 +77,8 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter
     dirs = [('rev', 'reverse'), ('fwd', 'forward')]
     if dir_filter:
         dirs = [d for d in dirs if d[0] in dir_filter]
+    w_suffix = '' if warmup_steps == 200000 else f'-w{warmup_steps // 1000}k'
+    allow_w12_reuse = (warmup_steps == 200000)
 
     jobs = []
     for seed in seeds:
@@ -98,20 +100,20 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter
                             wm_dir = find_wm_dir(dtag, env_name)
                             rg = f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{gt}_{env_name}'
                             jid = (
-                                f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}'
+                                f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}{w_suffix}'
                                 if abs(beta - 0.50) < 1e-9
-                                else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}'
+                                else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}{w_suffix}'
                             )
                             canonical_w12_rg = (
                                 f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{env_name}'
-                                if abs(g - canonical_g) < 1e-9 else None
+                                if (allow_w12_reuse and abs(g - canonical_g) < 1e-9) else None
                             )
                             cmd = [
                                 VENV_PY, 'main_mbpo.py',
                                 '--agent=agents/mb_iql.py',
                                 f'--env_name={env_name}',
                                 f'--dataset_dir={ddir}',
-                                f'--save_dir={SAVE_ROOT}',
+                                f'--save_dir={save_root}',
                                 f'--run_group={rg}',
                                 f'--job_id={jid}',
                                 f'--seed={seed}',
@@ -126,7 +128,7 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter
                                 '--video_episodes=0',
                                 '--wandb_mode=offline',
                                 '--normalize_obs=False',
-                                '--staged_warmup_steps=200000',
+                                f'--staged_warmup_steps={warmup_steps}',
                                 '--mb_rollout_freq=100000',
                                 '--mb_batch_size=50000',
                                 '--mb_retain_epoch=5',
@@ -162,16 +164,16 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter
                                 wm_dir = find_wm_dir(dtag, env_name)
                                 rg = f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{gt}_{env_name}'
                                 jid = (
-                                    f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}'
+                                    f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}{w_suffix}'
                                     if abs(beta - 0.50) < 1e-9
-                                    else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}'
+                                    else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}{w_suffix}'
                                 )
                                 cmd = [
                                     VENV_PY, 'main_mbpo.py',
                                     '--agent=agents/mb_iql.py',
                                     f'--env_name={env_name}',
                                     f'--dataset_dir={ddir}',
-                                    f'--save_dir={SAVE_ROOT}',
+                                    f'--save_dir={save_root}',
                                     f'--run_group={rg}',
                                     f'--job_id={jid}',
                                     f'--seed={seed}',
@@ -186,7 +188,7 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter
                                     '--video_episodes=0',
                                     '--wandb_mode=offline',
                                     '--normalize_obs=False',
-                                    '--staged_warmup_steps=200000',
+                                    f'--staged_warmup_steps={warmup_steps}',
                                     '--mb_rollout_freq=100000',
                                     '--mb_batch_size=50000',
                                     '--mb_retain_epoch=5',
@@ -216,6 +218,7 @@ def main():
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--seeds', type=str, default='0')
     ap.add_argument('--betas', type=str, default='0.5')
+    ap.add_argument('--warmup_steps', type=int, default=200000)
     ap.add_argument('--envs', type=str, default='')
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
@@ -230,23 +233,33 @@ def main():
     env_filter = [x.strip() for x in args.envs.split(',') if x.strip()] or None
     dir_filter = [x.strip() for x in args.dirs.split(',') if x.strip()] or None
 
-    os.makedirs(LOG_DIR, exist_ok=True)
-    os.makedirs(SAVE_ROOT, exist_ok=True)
+    if args.warmup_steps == 200000:
+        save_root, log_dir = SAVE_ROOT, LOG_DIR
+    else:
+        wtag = f'w{args.warmup_steps // 1000}k'
+        save_root = os.path.expanduser(f'~/mborl-baselines/exp_mb_v2_global_hfg_{wtag}')
+        log_dir = os.path.expanduser(f'~/mborl-baselines/logs_mb_v2_global_hfg_{wtag}')
+
+    os.makedirs(log_dir, exist_ok=True)
+    os.makedirs(save_root, exist_ok=True)
 
     jobs = build_jobs(
         seeds,
         betas=betas,
+        warmup_steps=args.warmup_steps,
+        save_root=save_root,
         env_filter=env_filter,
         dir_filter=dir_filter,
         include_mid_h=args.include_mid_h,
         non_canonical_only=args.non_canonical_only,
     )
-    todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'], j['seed'], j['canonical_w12_rg'])]
+    todo = [j for j in jobs if not is_done(save_root, j['run_group'], j['job_id'], j['seed'], j['canonical_w12_rg'])]
     if args.reverse_order:
         todo.reverse()
     print(
-        f'[MB-v2-Global-HFG] seeds={seeds} betas={betas} total={len(jobs)} already_done={len(jobs)-len(todo)} '
-        f'remaining={len(todo)} gpus={gpu_ids} x {args.workers_per_gpu}',
+        f'[MB-v2-Global-HFG] warmup={args.warmup_steps} seeds={seeds} betas={betas} total={len(jobs)} '
+        f'already_done={len(jobs)-len(todo)} remaining={len(todo)} gpus={gpu_ids} x {args.workers_per_gpu} '
+        f'save_root={save_root}',
         flush=True,
     )
     if args.dry_run or not todo:
@@ -271,7 +284,7 @@ def main():
             except queue.Empty:
                 return
             jid = job['job_id']
-            log_path = os.path.join(LOG_DIR, f'{jid}.log')
+            log_path = os.path.join(log_dir, f'{jid}.log')
             print(f'[MB-v2-Global-HFG GPU {gpu_id}.{slot_id}] START {jid} (rem={q.qsize()})', flush=True)
             js = time.time()
             with open(log_path, 'w') as lf:
