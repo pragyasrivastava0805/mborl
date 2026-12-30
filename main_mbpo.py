@@ -194,8 +194,9 @@ def main(_):
         cons_mode = agent.config.get('consistency_mode', 'none')
         if val_pct > 0.0 and cons_mode not in ('none', '', None):
             import jax.numpy as jnp
-            from agents.mb_iql import compute_forward_consistency_error
+            from agents.mb_iql import _sample_next_state, compute_forward_consistency_error
             H_cal = int(agent.config['rollout_steps'])
+            cal_mode = str(agent.config.get('consistency_cal_mode', 'real'))
             vd = val_dataset.dataset._dict
             if 'terminals' in vd:
                 terms = np.nonzero(vd['terminals'] > 0)[0]
@@ -217,11 +218,23 @@ def main(_):
                 cal_nxt = cal_b['next_observations'][None, :, None, :].astype(np.float32)
             cal_valid = np.ones((cal_obs.shape[0], cal_obs.shape[1], 1), dtype=np.float32)
             fwd_eval_model = agent.model.replace(params=consistency_model[0])
+            cal_obs_in = jnp.asarray(cal_obs)
+            if cal_mode == 'roundtrip':
+                # Method B: generate in-distribution reverse predecessors s_hat_t = f_rev(s_{t+1}, a_t) on real holdout
+                rev_eval_model = agent._eval_model()
+                cal_obs_in = _sample_next_state(
+                    rev_eval_model,
+                    agent.elites,
+                    jnp.asarray(cal_nxt),
+                    jnp.asarray(cal_act),
+                    agent.config,
+                    jax.random.PRNGKey(FLAGS.seed + 2718),
+                )
             real_errs = np.asarray(
                 compute_forward_consistency_error(
                     fwd_eval_model,
                     consistency_model[1],
-                    jnp.asarray(cal_obs),
+                    cal_obs_in,
                     jnp.asarray(cal_act),
                     jnp.asarray(cal_nxt),
                     jnp.asarray(cal_valid),
@@ -233,8 +246,8 @@ def main(_):
             auto_thresh = float(np.percentile(real_errs, val_pct))
             agent = agent.replace(config=agent.config.copy({'consistency_threshold': auto_thresh}))
             print(
-                f"[consistency calibration] mode={cons_mode} H={H_cal} n_val={len(real_errs)} "
-                f"real_p50={float(np.median(real_errs)):.5f} real_p{val_pct:g}={auto_thresh:.5f}",
+                f"[consistency calibration] mode={cons_mode} cal={cal_mode} H={H_cal} n_val={len(real_errs)} "
+                f"cal_p50={float(np.median(real_errs)):.5f} cal_p{val_pct:g}={auto_thresh:.5f}",
                 flush=True,
             )
         del fwd_agent

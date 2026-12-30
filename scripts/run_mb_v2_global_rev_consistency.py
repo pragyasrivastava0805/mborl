@@ -33,10 +33,11 @@ ENVS = [
     ('pm_m', 'pointmaze-medium-stitch-v0', 0.99),
 ]
 
-# Tuple: (mode, keep_frac, val_pct, ctag, H, f_val, f_tag)
+# Tuple: (mode, keep_frac, val_pct, cal_mode, ctag, H, f_val, f_tag)
 VARIANTS = [
-    ('cycle', 0.50, 0.0, 'cycle_k50', 5, 0.25, 'f25'),
-    ('step', 1.00, 95.0, 'step_p95', 5, 0.25, 'f25'),
+    ('cycle', 0.50, 0.0, 'real', 'cycle_k50', 5, 0.25, 'f25'),
+    ('step', 1.00, 95.0, 'real', 'step_p95', 5, 0.25, 'f25'),       # Method A: Real Holdout Conformal Quantile
+    ('step', 1.00, 95.0, 'roundtrip', 'step_rt_p95', 5, 0.25, 'f25'),  # Method B: In-Dist Round-Trip Quantile
 ]
 
 
@@ -65,7 +66,7 @@ def build_jobs(seeds, beta=1.0, clip_max=100.0, variant_filter=None, env_filter=
     btag = b_tag(beta, clip_max)
     bshort = btag.split('_')[0]
     for seed in seeds:
-        for mode, keep_frac, val_pct, ctag, H, f_val, f_tag in VARIANTS:
+        for mode, keep_frac, val_pct, cal_mode, ctag, H, f_val, f_tag in VARIANTS:
             if variant_filter and ctag not in variant_filter:
                 continue
             for short, env_base, discount in ENVS:
@@ -115,6 +116,7 @@ def build_jobs(seeds, beta=1.0, clip_max=100.0, variant_filter=None, env_filter=
                     f'--agent.consistency_mode={mode}',
                     f'--agent.consistency_keep_frac={keep_frac}',
                     f'--agent.consistency_val_percentile={val_pct}',
+                    f'--agent.consistency_cal_mode={cal_mode}',
                     '--agent.rollout_chunk=1024',
                     '--agent.model_normalize_obs=True',
                     '--agent.model_lr_schedule=cosine',

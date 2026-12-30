@@ -385,6 +385,17 @@ def test_global_resample_implicit_anchor_selection():
     _, km_gl = filter_candidates_by_consistency(u_test, e_test, keep_frac=1.0, threshold=0.5, allow_empty_anchor=True)
     assert bool(jnp.any(km_pa[1])) and not bool(jnp.any(km_gl[1]))
     assert int(jnp.sum(km_gl[0])) == 2
+    # Verify Method B (roundtrip calibration) shape & finiteness on 4D (H, B, 1, D) holdout tensor
+    from agents.mb_iql import _sample_next_state, compute_forward_consistency_error
+    cal_nxt = jnp.asarray(b_div['next_observations'])[None, :, None, :]
+    cal_act = jnp.asarray(b_div['actions'])[None, :, None, :]
+    cal_val = jnp.ones((1, len(b_div['observations']), 1), dtype=jnp.float32)
+    rt_obs = _sample_next_state(agent._eval_model(), agent.elites, cal_nxt, cal_act, agent.config, jax.random.PRNGKey(12))
+    assert rt_obs.shape == cal_nxt.shape
+    rt_err = compute_forward_consistency_error(
+        agent._eval_model(), agent.elites, rt_obs, cal_act, cal_nxt, cal_val, agent.config, jax.random.PRNGKey(13), mode='step'
+    )
+    assert rt_err.shape == (len(b_div['observations']), 1) and np.all(np.isfinite(np.asarray(rt_err)))
     print('PASS: test_global_resample_implicit_anchor_selection')
 
 

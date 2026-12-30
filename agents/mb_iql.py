@@ -901,6 +901,7 @@ def get_config():
             consistency_keep_frac=0.5,     # Keep top fraction of most forward-consistent candidates per anchor
             consistency_threshold=0.0,     # Optional absolute standardized NRMSE cutoff (<=0 disables)
             consistency_val_percentile=0.0,  # If >0 (e.g. 95.0), auto-calibrate threshold from real val trajectories
+            consistency_cal_mode='real',   # 'real' (Method A holdout) or 'roundtrip' (Method B rev->fwd)
             consistency_penalty=0.0,       # Optional soft consistency penalty subtracted from U^pi (<=0 disables)
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
             rollout_chunk=1024,
