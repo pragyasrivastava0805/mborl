@@ -72,8 +72,8 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, include_wave2=False, env_filter=None):
-    variants = WAVE1 + (WAVE2 if include_wave2 else [])
+def build_jobs(seeds, include_wave2=False, wave2_only=False, env_filter=None):
+    variants = WAVE2 if wave2_only else (WAVE1 + (WAVE2 if include_wave2 else []))
     jobs = []
     for seed in seeds:
         for dtag, direction, H, f_val, f_tag, beta, b_tag, clip_max, clip_tag in variants:
@@ -135,6 +135,7 @@ def main():
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--seeds', type=str, default='0')
     ap.add_argument('--include_wave2', action='store_true')
+    ap.add_argument('--wave2_only', action='store_true')
     ap.add_argument('--envs', type=str, default='')
     args = ap.parse_args()
 
@@ -144,7 +145,7 @@ def main():
     os.makedirs(LOG_DIR, exist_ok=True)
     os.makedirs(SAVE_ROOT, exist_ok=True)
 
-    jobs = build_jobs(seeds, include_wave2=args.include_wave2, env_filter=env_filter)
+    jobs = build_jobs(seeds, include_wave2=args.include_wave2, wave2_only=args.wave2_only, env_filter=env_filter)
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'])]
     print(
         f'[MB-v2-Global] seeds={seeds} total={len(jobs)} already_done={len(jobs)-len(todo)} '
