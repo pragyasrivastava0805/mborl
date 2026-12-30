@@ -75,6 +75,9 @@ def test_registry_and_single_task_lifecycle():
         agent, u_info = agent.update(rb, fb)
         assert np.isfinite(float(u_info['critic/critic_loss']))
         assert np.isfinite(float(u_info['actor/actor_loss']))
+        # Verify validation total_loss call signature expected by main_mbpo.py (rng=None default)
+        v_loss, v_info = agent.total_loss(rb, fb, grad_params=None)
+        assert np.isfinite(float(v_loss)) and np.isfinite(float(v_info['critic/critic_loss']))
 
         # Action sampling (test & train modes)
         act_test = agent.sample_actions(ex['observations'], mode='test')

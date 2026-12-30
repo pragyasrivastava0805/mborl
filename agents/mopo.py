@@ -168,7 +168,9 @@ class MOPOAgent(flax.struct.PyTreeNode):
             'q_min': qs.min(),
         }
 
-    def total_loss(self, real_batch, fake_batch, grad_params, rng):
+    @jax.jit
+    def total_loss(self, real_batch, fake_batch, grad_params=None, rng=None):
+        rng = self.rng if rng is None else rng
         rng, actor_rng, critic_rng = jax.random.split(rng, 3)
         batch, prep_info = self.preprocess(real_batch, fake_batch)
         actor_loss, actor_info = self.actor_loss(batch, grad_params, actor_rng)

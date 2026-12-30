@@ -221,7 +221,9 @@ class COMBOAgent(flax.struct.PyTreeNode):
             'q_mean': q.mean(),
         }
 
-    def total_loss(self, real_batch, fake_batch, grad_params, rng):
+    @jax.jit
+    def total_loss(self, real_batch, fake_batch, grad_params=None, rng=None):
+        rng = self.rng if rng is None else rng
         rng, actor_rng, critic_rng = jax.random.split(rng, 3)
         critic_loss, critic_info = self.critic_loss(real_batch, fake_batch, grad_params, critic_rng)
         actor_loss, actor_info = self.actor_loss(real_batch, fake_batch, grad_params, actor_rng)
