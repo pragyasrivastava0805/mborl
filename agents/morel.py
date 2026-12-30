@@ -34,6 +34,12 @@ class MOReLAgent(flax.struct.PyTreeNode):
     usad_thresh: Any
     config: Any = nonpytree_field()
 
+    def effective_halt_penalty(self):
+        """Absorbing HALT penalty scaled below worst-case return in negative-reward MDPs."""
+        if self.config.get('halt_penalty_auto', False) and self.config['gc_negative']:
+            return -float(self.config.get('halt_penalty_mult', 1.0)) / (1.0 - float(self.config['discount']))
+        return float(self.config['halt_penalty'])
+
     @staticmethod
     def batch_sizes(config):
         bs = int(config['batch_size'])
@@ -100,7 +106,8 @@ class MOReLAgent(flax.struct.PyTreeNode):
                 self.model, ob, value_goals, action, self.config['gc_negative']
             )
             next_ob = jnp.where(halted[:, None] > 0.5, ob, raw_next_ob)
-            rewards = jnp.where(new_halted > 0.5, self.config['halt_penalty'], step_rewards)
+            eff_halt = self.effective_halt_penalty()
+            rewards = jnp.where(new_halted > 0.5, eff_halt, step_rewards)
             masks = jnp.where(new_halted > 0.5, 0.0, step_masks)
             rollout_valid = alive
             next_alive = alive * (1.0 - new_halted) * step_masks
@@ -181,7 +188,9 @@ class MOReLAgent(flax.struct.PyTreeNode):
             next_q = next_q - self.network.select('lam')() * next_log_probs
         target_q = batch['rewards'] + self.config['discount'] * batch['masks'] * next_q
         if self.config['gc_negative']:
-            target_q = jnp.clip(target_q, -1.0 / (1.0 - self.config['discount']), 0.0)
+            v_min = -1.0 / (1.0 - self.config['discount'])
+            q_lo = jnp.minimum(v_min, self.effective_halt_penalty())
+            target_q = jnp.clip(target_q, q_lo, 0.0)
         elif batch['value_goals'] is not None:
             target_q = jnp.clip(target_q, 0.0, 1.0)
         target_q = sg(target_q)
@@ -296,4 +305,6 @@ def get_config():
     config.morel_thresh_std_mult = 1.5
     config.auto_calibrate_thresh = True
     config.halt_penalty = -1.0
+    config.halt_penalty_auto = True
+    config.halt_penalty_mult = 1.0
     return config

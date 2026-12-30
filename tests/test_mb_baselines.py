@@ -146,9 +146,18 @@ def test_morel_usad_halt_truncation():
     cfg = _small_config(get_morel_config())
     cfg.auto_calibrate_thresh = False
     cfg.morel_thresh = 0.0  # Force immediate HALT at step 0 for all trajectories
+    cfg.halt_penalty_auto = False
     cfg.halt_penalty = -7.5
     cfg.rollout_steps = 3
     agent = MOReLAgent.create(0, ex, cfg)
+
+    # Also verify auto-scaled halt penalty for negative-reward MDPs (<= -1/(1-gamma))
+    cfg_auto = _small_config(get_morel_config())
+    cfg_auto.discount = 0.99
+    cfg_auto.halt_penalty_auto = True
+    cfg_auto.halt_penalty_mult = 1.5
+    agent_auto = MOReLAgent.create(0, ex, cfg_auto)
+    assert abs(agent_auto.effective_halt_penalty() - (-150.0)) < 1e-3
 
     fb = agent.rollout(_make_batch(5, seed=20), jax.random.PRNGKey(0))
     # Reshape back to (H, B)

@@ -119,13 +119,13 @@ def build_tune_jobs(seeds, algo_filter=None, env_filter=None):
         ('mopo', 'agents/mopo.py', 'H5_f10_b0p1', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
         ('mopo', 'agents/mopo.py', 'H5_f10_b1p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
         ('mopo', 'agents/mopo.py', 'H5_f10_b5p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
-        # MOReL
-        ('morel', 'agents/morel.py', 'H1_f10_s1p5_hm1', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty=-1.0']),
-        ('morel', 'agents/morel.py', 'H1_f10_s1p5_hm10', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty=-10.0']),
-        ('morel', 'agents/morel.py', 'H1_f10_s3p0_hm1', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=3.0', '--agent.halt_penalty=-1.0']),
-        ('morel', 'agents/morel.py', 'H5_f10_s1p5_hm1', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty=-1.0']),
-        ('morel', 'agents/morel.py', 'H5_f10_s1p5_hm10', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty=-10.0']),
-        ('morel', 'agents/morel.py', 'H5_f10_s3p0_hm1', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=3.0', '--agent.halt_penalty=-1.0']),
+        # MOReL (auto-scaled absorbing HALT penalty <= -1/(1-gamma) to prevent negative-reward HALT exploit)
+        ('morel', 'agents/morel.py', 'H1_f10_s1p5_hm1x', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
+        ('morel', 'agents/morel.py', 'H1_f10_s1p5_hm1p5x', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.5']),
+        ('morel', 'agents/morel.py', 'H1_f10_s3p0_hm1x', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=3.0', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
+        ('morel', 'agents/morel.py', 'H5_f10_s1p5_hm1x', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
+        ('morel', 'agents/morel.py', 'H5_f10_s1p5_hm1p5x', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.5']),
+        ('morel', 'agents/morel.py', 'H5_f10_s3p0_hm1x', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=3.0', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
         # MOBILE
         ('mobile', 'agents/mobile.py', 'H1_f10_b0p1', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
         ('mobile', 'agents/mobile.py', 'H1_f10_b0p5', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.5']),
