@@ -40,6 +40,13 @@ def g_tag(g):
     return 'g' + f'{g:g}'.replace('.', 'p')
 
 
+def b_tag(beta, clip_max):
+    s = f'{beta:.2f}'.rstrip('0')
+    if s.endswith('.'):
+        s += '0'
+    return 'b' + s.replace('.', 'p') + f'_clip{int(clip_max)}'
+
+
 def is_done(run_group, job_id, seed, canonical_w12_rg=None):
     if len(glob.glob(os.path.join(SAVE_ROOT, 'scalembrl', run_group, f'*_{job_id}', 'DONE'))) > 0:
         return True
@@ -57,8 +64,7 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False):
-    btag = 'b' + f'{beta:g}'.replace('.', 'p') + f'_clip{int(clip_max)}'
+def build_jobs(seeds, betas=(0.50,), clip_max=100.0, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False):
     # Order highest-signal (H, f) pairs first, symmetric Reverse & Forward
     hf_pairs = [
         (5, 0.25, 'f25'),
@@ -74,81 +80,32 @@ def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=Non
 
     jobs = []
     for seed in seeds:
-        # Phase 1: Full H in {1, 5} x f in {0.10, 0.25, 0.50} x gamma in {0.99, 0.995, 0.999} (180 cells)
-        for H, f_val, f_tag in hf_pairs:
-            for dtag, direction in dirs:
-                for g in GAMMAS:
-                    gt = g_tag(g)
-                    for short, env_base, canonical_g in ENVS:
-                        if env_filter and short not in env_filter:
-                            continue
-                        if non_canonical_only and abs(g - canonical_g) < 1e-9:
-                            continue
-                        env_name = env_base.replace('-v0', '-singletask-task1-v0')
-                        ddir = os.path.join(DATASET_ROOT, env_base)
-                        wm_dir = find_wm_dir(dtag, env_name)
-                        rg = f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{gt}_{env_name}'
-                        jid = f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}'
-                        canonical_w12_rg = (
-                            f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{env_name}'
-                            if abs(g - canonical_g) < 1e-9 else None
-                        )
-                        cmd = [
-                            VENV_PY, 'main_mbpo.py',
-                            '--agent=agents/mb_iql.py',
-                            f'--env_name={env_name}',
-                            f'--dataset_dir={ddir}',
-                            f'--save_dir={SAVE_ROOT}',
-                            f'--run_group={rg}',
-                            f'--job_id={jid}',
-                            f'--seed={seed}',
-                            f'--restore_path={wm_dir}',
-                            '--restore_epoch=0',
-                            '--offline_steps=1000000',
-                            '--eval_interval=100000',
-                            '--eval_episodes=15',
-                            '--save_interval=250000',
-                            '--keep_last_checkpoint_only=True',
-                            '--delete_checkpoints_on_finish=True',
-                            '--video_episodes=0',
-                            '--wandb_mode=offline',
-                            '--normalize_obs=False',
-                            '--staged_warmup_steps=200000',
-                            '--mb_rollout_freq=100000',
-                            '--mb_batch_size=50000',
-                            '--mb_retain_epoch=5',
-                            f'--agent.direction={direction}',
-                            f'--agent.discount={g}',
-                            f'--agent.rollout_steps={H}',
-                            f'--agent.model_data_fraction={f_val}',
-                            '--agent.num_candidates=16',
-                            '--agent.weight_mode=softmax',
-                            f'--agent.weight_temperature={beta}',
-                            f'--agent.weight_clip_max={clip_max}',
-                            '--agent.resample_scope=global',
-                            '--agent.rollout_chunk=1024',
-                            '--agent.model_normalize_obs=True',
-                            '--agent.model_lr_schedule=cosine',
-                            '--agent.model_warmup_steps=5000',
-                            '--agent.model_ema_decay=0.999',
-                            '--agent.model_train_steps=300000',
-                        ]
-                        jobs.append(dict(run_group=rg, job_id=jid, seed=seed, canonical_w12_rg=canonical_w12_rg, cmd=cmd))
-
-        # Optional Phase 2: H in {2, 3, 4} x f in {0.10, 0.25, 0.50} at canonical gamma (+90 cells)
-        if include_mid_h:
-            for H in (2, 3, 4):
-                for f_val, f_tag in ((0.10, 'f10'), (0.25, 'f25'), (0.50, 'f50')):
-                    for dtag, direction in dirs:
+        for beta in betas:
+            btag = b_tag(beta, clip_max)
+            bshort = btag.split('_')[0]
+            # Phase 1: Full H in {1, 5} x f in {0.10, 0.25, 0.50} x gamma in {0.99, 0.995, 0.999} (180 cells per beta)
+            for H, f_val, f_tag in hf_pairs:
+                for dtag, direction in dirs:
+                    for g in GAMMAS:
+                        gt = g_tag(g)
                         for short, env_base, canonical_g in ENVS:
                             if env_filter and short not in env_filter:
                                 continue
-                            gt = g_tag(canonical_g)
+                            if non_canonical_only and abs(g - canonical_g) < 1e-9:
+                                continue
                             env_name = env_base.replace('-v0', '-singletask-task1-v0')
                             ddir = os.path.join(DATASET_ROOT, env_base)
                             wm_dir = find_wm_dir(dtag, env_name)
                             rg = f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{gt}_{env_name}'
-                            jid = f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}'
+                            jid = (
+                                f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}'
+                                if abs(beta - 0.50) < 1e-9
+                                else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}'
+                            )
+                            canonical_w12_rg = (
+                                f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{env_name}'
+                                if abs(g - canonical_g) < 1e-9 else None
+                            )
                             cmd = [
                                 VENV_PY, 'main_mbpo.py',
                                 '--agent=agents/mb_iql.py',
@@ -174,7 +131,7 @@ def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=Non
                                 '--mb_batch_size=50000',
                                 '--mb_retain_epoch=5',
                                 f'--agent.direction={direction}',
-                                f'--agent.discount={canonical_g}',
+                                f'--agent.discount={g}',
                                 f'--agent.rollout_steps={H}',
                                 f'--agent.model_data_fraction={f_val}',
                                 '--agent.num_candidates=16',
@@ -189,7 +146,67 @@ def build_jobs(seeds, beta=0.50, clip_max=100.0, env_filter=None, dir_filter=Non
                                 '--agent.model_ema_decay=0.999',
                                 '--agent.model_train_steps=300000',
                             ]
-                            jobs.append(dict(run_group=rg, job_id=jid, seed=seed, canonical_w12_rg=None, cmd=cmd))
+                            jobs.append(dict(run_group=rg, job_id=jid, seed=seed, canonical_w12_rg=canonical_w12_rg, cmd=cmd))
+
+            # Optional Phase 2: H in {2, 3, 4} x f in {0.10, 0.25, 0.50} at canonical gamma (+90 cells per beta)
+            if include_mid_h:
+                for H in (2, 3, 4):
+                    for f_val, f_tag in ((0.10, 'f10'), (0.25, 'f25'), (0.50, 'f50')):
+                        for dtag, direction in dirs:
+                            for short, env_base, canonical_g in ENVS:
+                                if env_filter and short not in env_filter:
+                                    continue
+                                gt = g_tag(canonical_g)
+                                env_name = env_base.replace('-v0', '-singletask-task1-v0')
+                                ddir = os.path.join(DATASET_ROOT, env_base)
+                                wm_dir = find_wm_dir(dtag, env_name)
+                                rg = f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{gt}_{env_name}'
+                                jid = (
+                                    f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}'
+                                    if abs(beta - 0.50) < 1e-9
+                                    else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}'
+                                )
+                                cmd = [
+                                    VENV_PY, 'main_mbpo.py',
+                                    '--agent=agents/mb_iql.py',
+                                    f'--env_name={env_name}',
+                                    f'--dataset_dir={ddir}',
+                                    f'--save_dir={SAVE_ROOT}',
+                                    f'--run_group={rg}',
+                                    f'--job_id={jid}',
+                                    f'--seed={seed}',
+                                    f'--restore_path={wm_dir}',
+                                    '--restore_epoch=0',
+                                    '--offline_steps=1000000',
+                                    '--eval_interval=100000',
+                                    '--eval_episodes=15',
+                                    '--save_interval=250000',
+                                    '--keep_last_checkpoint_only=True',
+                                    '--delete_checkpoints_on_finish=True',
+                                    '--video_episodes=0',
+                                    '--wandb_mode=offline',
+                                    '--normalize_obs=False',
+                                    '--staged_warmup_steps=200000',
+                                    '--mb_rollout_freq=100000',
+                                    '--mb_batch_size=50000',
+                                    '--mb_retain_epoch=5',
+                                    f'--agent.direction={direction}',
+                                    f'--agent.discount={canonical_g}',
+                                    f'--agent.rollout_steps={H}',
+                                    f'--agent.model_data_fraction={f_val}',
+                                    '--agent.num_candidates=16',
+                                    '--agent.weight_mode=softmax',
+                                    f'--agent.weight_temperature={beta}',
+                                    f'--agent.weight_clip_max={clip_max}',
+                                    '--agent.resample_scope=global',
+                                    '--agent.rollout_chunk=1024',
+                                    '--agent.model_normalize_obs=True',
+                                    '--agent.model_lr_schedule=cosine',
+                                    '--agent.model_warmup_steps=5000',
+                                    '--agent.model_ema_decay=0.999',
+                                    '--agent.model_train_steps=300000',
+                                ]
+                                jobs.append(dict(run_group=rg, job_id=jid, seed=seed, canonical_w12_rg=None, cmd=cmd))
     return jobs
 
 
@@ -198,15 +215,18 @@ def main():
     ap.add_argument('--gpus', type=str, default='0,1,2,3,4,5,6,7')
     ap.add_argument('--workers_per_gpu', type=int, default=3)
     ap.add_argument('--seeds', type=str, default='0')
+    ap.add_argument('--betas', type=str, default='0.5')
     ap.add_argument('--envs', type=str, default='')
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
     ap.add_argument('--non_canonical_only', action='store_true')
     ap.add_argument('--reverse_order', action='store_true')
+    ap.add_argument('--dry_run', action='store_true')
     args = ap.parse_args()
 
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
     seeds = [int(x.strip()) for x in args.seeds.split(',') if x.strip()]
+    betas = [float(x.strip()) for x in args.betas.split(',') if x.strip()]
     env_filter = [x.strip() for x in args.envs.split(',') if x.strip()] or None
     dir_filter = [x.strip() for x in args.dirs.split(',') if x.strip()] or None
 
@@ -215,6 +235,7 @@ def main():
 
     jobs = build_jobs(
         seeds,
+        betas=betas,
         env_filter=env_filter,
         dir_filter=dir_filter,
         include_mid_h=args.include_mid_h,
@@ -224,11 +245,11 @@ def main():
     if args.reverse_order:
         todo.reverse()
     print(
-        f'[MB-v2-Global-HFG] seeds={seeds} total={len(jobs)} already_done={len(jobs)-len(todo)} '
+        f'[MB-v2-Global-HFG] seeds={seeds} betas={betas} total={len(jobs)} already_done={len(jobs)-len(todo)} '
         f'remaining={len(todo)} gpus={gpu_ids} x {args.workers_per_gpu}',
         flush=True,
     )
-    if not todo:
+    if args.dry_run or not todo:
         return
 
     q = queue.Queue()
