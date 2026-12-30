@@ -225,7 +225,7 @@ def compute_forward_consistency_error(
     raise ValueError(f'Unsupported consistency_mode: {mode!r}')
 
 
-def filter_candidates_by_consistency(u_pi, err, keep_frac=0.5, threshold=0.0, penalty=0.0):
+def filter_candidates_by_consistency(u_pi, err, keep_frac=0.5, threshold=0.0, penalty=0.0, allow_empty_anchor=False):
     """Filter or penalize K candidate trajectories using forward-model consistency error (lower is better)."""
     u_adj = u_pi - float(penalty) * err if (penalty is not None and float(penalty) > 0.0) else u_pi
     K = err.shape[-1]
@@ -237,7 +237,10 @@ def filter_candidates_by_consistency(u_pi, err, keep_frac=0.5, threshold=0.0, pe
     if threshold is not None and float(threshold) > 0.0:
         t_keep = err <= float(threshold)
         combined = keep & t_keep
-        keep = jnp.where(jnp.any(combined, axis=-1, keepdims=True), combined, ranks == 0)
+        if allow_empty_anchor:
+            keep = combined
+        else:
+            keep = jnp.where(jnp.any(combined, axis=-1, keepdims=True), combined, ranks == 0)
     return u_adj, keep
 
 
@@ -519,6 +522,7 @@ class MBIQLAgent(IQLAgent):
                 keep_frac=self.config.get('consistency_keep_frac', 0.5),
                 threshold=self.config.get('consistency_threshold', 0.0),
                 penalty=self.config.get('consistency_penalty', 0.0),
+                allow_empty_anchor=(self.config.get('resample_scope', 'per_anchor') == 'global'),
             )
         # Compact state tensor (H+1, B, K, D) avoids storing obs_seq and next_obs_seq separately.
         states_seq = jnp.concatenate([obs_seq, next_obs_seq[-1:]], axis=0)
@@ -631,6 +635,11 @@ class MBIQLAgent(IQLAgent):
         np_rng = np.random.default_rng(rng_seed)
         flat_u = u_all.reshape(-1)
         flat_keep = keep_all.reshape(-1) if keep_all is not None else None
+        if flat_keep is not None and not np.any(flat_keep):
+            # Global safety fallback if every single candidate across all N*K failed the strict threshold
+            flat_keep = np.zeros_like(flat_keep, dtype=bool)
+            best_global = np.argpartition(cerr_all.reshape(-1), min(N, N * K - 1))[:N]
+            flat_keep[best_global] = True
         frac_clipped = 0.0
 
         if weight_mode == 'argmax' or tau <= 0.0:

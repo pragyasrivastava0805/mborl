@@ -378,6 +378,13 @@ def test_global_resample_implicit_anchor_selection():
     fake_div = agent.rollout(b_div, jax.random.PRNGKey(5))
     # Under global resampling with replacement, some anchors are repeated (unique_anchor_frac < 1.0)
     assert fake_div['global_stats']['unique_anchor_frac'] < 1.0
+    # Verify allow_empty_anchor=True drops noisy anchors completely when all candidates exceed threshold
+    u_test = jnp.ones((2, 4), dtype=jnp.float32)
+    e_test = jnp.array([[0.1, 0.2, 0.9, 1.5], [2.0, 3.0, 4.0, 5.0]], dtype=jnp.float32)
+    _, km_pa = filter_candidates_by_consistency(u_test, e_test, keep_frac=1.0, threshold=0.5, allow_empty_anchor=False)
+    _, km_gl = filter_candidates_by_consistency(u_test, e_test, keep_frac=1.0, threshold=0.5, allow_empty_anchor=True)
+    assert bool(jnp.any(km_pa[1])) and not bool(jnp.any(km_gl[1]))
+    assert int(jnp.sum(km_gl[0])) == 2
     print('PASS: test_global_resample_implicit_anchor_selection')
 
 
