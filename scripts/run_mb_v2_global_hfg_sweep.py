@@ -202,6 +202,7 @@ def main():
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
     ap.add_argument('--non_canonical_only', action='store_true')
+    ap.add_argument('--reverse_order', action='store_true')
     args = ap.parse_args()
 
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
@@ -220,6 +221,8 @@ def main():
         non_canonical_only=args.non_canonical_only,
     )
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'], j['seed'], j['canonical_w12_rg'])]
+    if args.reverse_order:
+        todo.reverse()
     print(
         f'[MB-v2-Global-HFG] seeds={seeds} total={len(jobs)} already_done={len(jobs)-len(todo)} '
         f'remaining={len(todo)} gpus={gpu_ids} x {args.workers_per_gpu}',
