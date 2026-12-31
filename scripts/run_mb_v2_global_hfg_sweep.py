@@ -148,7 +148,14 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_r
                                 '--agent.model_ema_decay=0.999',
                                 '--agent.model_train_steps=300000',
                             ]
-                            jobs.append(dict(run_group=rg, job_id=jid, seed=seed, canonical_w12_rg=canonical_w12_rg, cmd=cmd))
+                            jobs.append(dict(
+                                run_group=rg,
+                                job_id=jid,
+                                seed=seed,
+                                canonical_w12_rg=canonical_w12_rg,
+                                is_canonical=(abs(g - canonical_g) < 1e-9),
+                                cmd=cmd,
+                            ))
 
             # Optional Phase 2: H in {2, 3, 4} x f in {0.10, 0.25, 0.50} at canonical gamma (+90 cells per beta)
             if include_mid_h:
@@ -208,7 +215,14 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_r
                                     '--agent.model_ema_decay=0.999',
                                     '--agent.model_train_steps=300000',
                                 ]
-                                jobs.append(dict(run_group=rg, job_id=jid, seed=seed, canonical_w12_rg=None, cmd=cmd))
+                                jobs.append(dict(
+                                    run_group=rg,
+                                    job_id=jid,
+                                    seed=seed,
+                                    canonical_w12_rg=None,
+                                    is_canonical=True,
+                                    cmd=cmd,
+                                ))
     return jobs
 
 
@@ -223,6 +237,8 @@ def main():
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
     ap.add_argument('--non_canonical_only', action='store_true')
+    ap.add_argument('--canonical_first', action='store_true',
+                    help='Order canonical-gamma matched-beta Fwd vs Rev pairs ahead of non-canonical gamma cells')
     ap.add_argument('--reverse_order', action='store_true')
     ap.add_argument('--dry_run', action='store_true')
     args = ap.parse_args()
@@ -254,6 +270,9 @@ def main():
         non_canonical_only=args.non_canonical_only,
     )
     todo = [j for j in jobs if not is_done(save_root, j['run_group'], j['job_id'], j['seed'], j['canonical_w12_rg'])]
+    if args.canonical_first:
+        # Stable sort: run canonical-gamma matched-beta Fwd/Rev pairs first, then non-canonical gamma cells.
+        todo = [j for j in todo if j.get('is_canonical', False)] + [j for j in todo if not j.get('is_canonical', False)]
     if args.reverse_order:
         todo.reverse()
     print(
