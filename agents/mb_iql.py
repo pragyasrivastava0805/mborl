@@ -225,6 +225,12 @@ def compute_forward_consistency_error(
     raise ValueError(f'Unsupported consistency_mode: {mode!r}')
 
 
+def compute_consistency_threshold(cal_errs, val_pct: float, eps_tol: float = 0.0) -> float:
+    """Compute tau = max(Q_{val_pct}(cal_errs), eps_tol) so near-exact world models retain accurate rollouts."""
+    cal_q = float(np.percentile(np.asarray(cal_errs, dtype=np.float64), float(val_pct)))
+    return float(max(cal_q, float(eps_tol)))
+
+
 def filter_candidates_by_consistency(u_pi, err, keep_frac=0.5, threshold=0.0, penalty=0.0, allow_empty_anchor=False):
     """Filter or penalize K candidate trajectories using forward-model consistency error (lower is better)."""
     u_adj = u_pi - float(penalty) * err if (penalty is not None and float(penalty) > 0.0) else u_pi
@@ -902,6 +908,7 @@ def get_config():
             consistency_threshold=0.0,     # Optional absolute standardized NRMSE cutoff (<=0 disables)
             consistency_val_percentile=0.0,  # If >0 (e.g. 95.0), auto-calibrate threshold from real val trajectories
             consistency_cal_mode='real',   # 'real' (Method A holdout) or 'roundtrip' (Method B rev->fwd)
+            consistency_eps_tol=0.0,       # Absolute noise floor eps_tol: tau = max(Q_p(cal_errs), eps_tol)
             consistency_penalty=0.0,       # Optional soft consistency penalty subtracted from U^pi (<=0 disables)
             proposal_policy='behavior',    # 'behavior' (symmetric fwd/rev) or 'policy' (forward only)
             rollout_chunk=1024,

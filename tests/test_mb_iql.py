@@ -399,6 +399,26 @@ def test_global_resample_implicit_anchor_selection():
     print('PASS: test_global_resample_implicit_anchor_selection')
 
 
+def test_consistency_threshold_floor():
+    """Verify tau = max(Q_95(e_rt), eps_tol) retains near-exact rollouts while preserving OOD pruning."""
+    from agents.mb_iql import compute_consistency_threshold
+
+    # Case 1 (PointMaze-like): Q_95 = 0.0002 << eps_tol = 0.01 -> tau = 0.01 retains 100% of accurate rollouts.
+    pm_errs = np.linspace(0.0, 0.0002, 100)
+    tau_pm = compute_consistency_threshold(pm_errs, val_pct=95.0, eps_tol=0.01)
+    assert abs(tau_pm - 0.01) < 1e-9
+    u = jnp.ones((2, 4), dtype=jnp.float32)
+    e_pm = jnp.array([[0.00005, 0.0001, 0.0002, 0.0004], [0.0001, 0.0003, 0.0005, 0.0009]], dtype=jnp.float32)
+    _, keep_pm = filter_candidates_by_consistency(u, e_pm, keep_frac=1.0, threshold=tau_pm, allow_empty_anchor=True)
+    assert bool(jnp.all(keep_pm))
+
+    # Case 2 (AntMaze/Humanoid-like): Q_95 = 0.30 >> eps_tol = 0.01 -> tau = Q_95 unchanged.
+    ant_errs = np.linspace(0.05, 0.31578947, 100)
+    tau_ant = compute_consistency_threshold(ant_errs, val_pct=95.0, eps_tol=0.01)
+    assert abs(tau_ant - float(np.percentile(ant_errs, 95.0))) < 1e-9 and tau_ant > 0.25
+    print('PASS: test_consistency_threshold_floor')
+
+
 if __name__ == '__main__':
     test_compute_trajectory_weight_analytic()
     test_awr_weight_clipping()
@@ -407,4 +427,5 @@ if __name__ == '__main__':
     test_forward_and_reverse_end_to_end()
     test_reverse_consistency_end_to_end()
     test_global_resample_implicit_anchor_selection()
+    test_consistency_threshold_floor()
     print('ALL MB_IQL TESTS PASSED!')

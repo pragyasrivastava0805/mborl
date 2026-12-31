@@ -194,7 +194,11 @@ def main(_):
         cons_mode = agent.config.get('consistency_mode', 'none')
         if val_pct > 0.0 and cons_mode not in ('none', '', None):
             import jax.numpy as jnp
-            from agents.mb_iql import _sample_next_state, compute_forward_consistency_error
+            from agents.mb_iql import (
+                _sample_next_state,
+                compute_consistency_threshold,
+                compute_forward_consistency_error,
+            )
             H_cal = int(agent.config['rollout_steps'])
             cal_mode = str(agent.config.get('consistency_cal_mode', 'real'))
             vd = val_dataset.dataset._dict
@@ -243,11 +247,14 @@ def main(_):
                     mode=cons_mode,
                 )
             ).ravel()
-            auto_thresh = float(np.percentile(real_errs, val_pct))
+            eps_tol = float(agent.config.get('consistency_eps_tol', 0.0))
+            cal_q = float(np.percentile(real_errs, val_pct))
+            auto_thresh = compute_consistency_threshold(real_errs, val_pct, eps_tol=eps_tol)
             agent = agent.replace(config=agent.config.copy({'consistency_threshold': auto_thresh}))
             print(
                 f"[consistency calibration] mode={cons_mode} cal={cal_mode} H={H_cal} n_val={len(real_errs)} "
-                f"cal_p50={float(np.median(real_errs)):.5f} cal_p{val_pct:g}={auto_thresh:.5f}",
+                f"cal_p50={float(np.median(real_errs)):.5f} cal_p{val_pct:g}={cal_q:.5f} "
+                f"eps_tol={eps_tol:.5f} tau={auto_thresh:.5f}",
                 flush=True,
             )
         del fwd_agent

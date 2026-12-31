@@ -33,12 +33,13 @@ ENVS = [
     ('pm_m', 'pointmaze-medium-stitch-v0', 0.99),
 ]
 
-# Tuple: (mode, keep_frac, val_pct, cal_mode, ctag, H, f_val, f_tag)
-# Method A and Method B first (highest priority), followed by Cycle Top-50%
+# Tuple: (mode, keep_frac, val_pct, cal_mode, eps_tol, ctag, H, f_val, f_tag)
+# Locked Method B + eps_tol floor first, followed by Method A, Method B (no floor), and Cycle Top-50%
 VARIANTS = [
-    ('step', 1.00, 95.0, 'real', 'step_p95', 5, 0.25, 'f25'),          # Method A: Real Holdout Conformal Quantile
-    ('step', 1.00, 95.0, 'roundtrip', 'step_rt_p95', 5, 0.25, 'f25'),  # Method B: In-Dist Round-Trip Quantile
-    ('cycle', 0.50, 0.0, 'real', 'cycle_k50', 5, 0.25, 'f25'),
+    ('step', 1.00, 95.0, 'roundtrip', 0.01, 'step_rt_p95_eps0p01', 5, 0.25, 'f25'),  # Unified: max(Q_95(e_rt), 0.01)
+    ('step', 1.00, 95.0, 'real', 0.0, 'step_p95', 5, 0.25, 'f25'),                   # Method A: Real Holdout Conformal Quantile
+    ('step', 1.00, 95.0, 'roundtrip', 0.0, 'step_rt_p95', 5, 0.25, 'f25'),           # Method B: In-Dist Round-Trip Quantile
+    ('cycle', 0.50, 0.0, 'real', 0.0, 'cycle_k50', 5, 0.25, 'f25'),
 ]
 
 
@@ -68,7 +69,7 @@ def build_jobs(seeds, beta=1.0, clip_max=100.0, warmup_steps=200000, save_root=S
     bshort = btag.split('_')[0]
     w_suffix = '' if warmup_steps == 200000 else f'-w{warmup_steps // 1000}k'
     for seed in seeds:
-        for mode, keep_frac, val_pct, cal_mode, ctag, H, f_val, f_tag in VARIANTS:
+        for mode, keep_frac, val_pct, cal_mode, eps_tol, ctag, H, f_val, f_tag in VARIANTS:
             if variant_filter and ctag not in variant_filter:
                 continue
             for short, env_base, discount in ENVS:
@@ -119,6 +120,7 @@ def build_jobs(seeds, beta=1.0, clip_max=100.0, warmup_steps=200000, save_root=S
                     f'--agent.consistency_keep_frac={keep_frac}',
                     f'--agent.consistency_val_percentile={val_pct}',
                     f'--agent.consistency_cal_mode={cal_mode}',
+                    f'--agent.consistency_eps_tol={eps_tol}',
                     '--agent.rollout_chunk=1024',
                     '--agent.model_normalize_obs=True',
                     '--agent.model_lr_schedule=cosine',
