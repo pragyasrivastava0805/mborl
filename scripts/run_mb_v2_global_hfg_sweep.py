@@ -64,7 +64,7 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_root=SAVE_ROOT, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False):
+def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_root=SAVE_ROOT, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False, canonical_only=False):
     # Order highest-signal (H, f) pairs first, symmetric Reverse & Forward
     hf_pairs = [
         (5, 0.25, 'f25'),
@@ -94,6 +94,8 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_r
                             if env_filter and short not in env_filter:
                                 continue
                             if non_canonical_only and abs(g - canonical_g) < 1e-9:
+                                continue
+                            if canonical_only and abs(g - canonical_g) >= 1e-9:
                                 continue
                             env_name = env_base.replace('-v0', '-singletask-task1-v0')
                             ddir = os.path.join(DATASET_ROOT, env_base)
@@ -237,6 +239,7 @@ def main():
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
     ap.add_argument('--non_canonical_only', action='store_true')
+    ap.add_argument('--canonical_only', action='store_true')
     ap.add_argument('--canonical_first', action='store_true',
                     help='Order canonical-gamma matched-beta Fwd vs Rev pairs ahead of non-canonical gamma cells')
     ap.add_argument('--reverse_order', action='store_true')
@@ -268,6 +271,7 @@ def main():
         dir_filter=dir_filter,
         include_mid_h=args.include_mid_h,
         non_canonical_only=args.non_canonical_only,
+        canonical_only=args.canonical_only,
     )
     todo = [j for j in jobs if not is_done(save_root, j['run_group'], j['job_id'], j['seed'], j['canonical_w12_rg'])]
     if args.canonical_first:
@@ -302,6 +306,9 @@ def main():
                 job = q.get_nowait()
             except queue.Empty:
                 return
+            if is_done(save_root, job['run_group'], job['job_id'], job['seed'], job['canonical_w12_rg']):
+                q.task_done()
+                continue
             jid = job['job_id']
             log_path = os.path.join(log_dir, f'{jid}.log')
             print(f'[MB-v2-Global-HFG GPU {gpu_id}.{slot_id}] START {jid} (rem={q.qsize()})', flush=True)
