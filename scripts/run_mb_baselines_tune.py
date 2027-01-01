@@ -203,6 +203,9 @@ def run_pool(jobs, gpu_ids, workers_per_gpu, phase_name):
                 job = q.get_nowait()
             except queue.Empty:
                 return
+            if phase_name == 'MB-Tune' and is_done(job['run_group'], job['job_id']):
+                q.task_done()
+                continue
             jid = job['job_id']
             log_path = os.path.join(LOG_DIR, f'{jid}.log')
             print(f'[{phase_name} GPU {gpu_id}.{slot_id}] START {jid} (rem={q.qsize()})', flush=True)
@@ -238,6 +241,8 @@ def main():
     ap.add_argument('--algos', type=str, default='')
     ap.add_argument('--envs', type=str, default='')
     ap.add_argument('--wm_only', action='store_true')
+    ap.add_argument('--reverse_order', action='store_true')
+    ap.add_argument('--dry_run', action='store_true')
     args = ap.parse_args()
 
     gpu_ids = [int(x.strip()) for x in args.gpus.split(',') if x.strip()]
@@ -263,11 +268,15 @@ def main():
     # Phase 1: Stage-1 HP sweep reusing pretrained Gaussian ensembles
     jobs = build_tune_jobs(seeds, algo_filter=algo_filter, env_filter=env_filter)
     todo = [j for j in jobs if not is_done(j['run_group'], j['job_id'])]
+    if args.reverse_order:
+        todo.reverse()
     print(
         f'[MB-Tune Phase 1] seeds={seeds} total={len(jobs)} already_done={len(jobs)-len(todo)} '
         f'remaining={len(todo)} gpus={gpu_ids} x {args.workers_per_gpu}',
         flush=True,
     )
+    if args.dry_run or not todo:
+        return
     failed = run_pool(todo, gpu_ids, args.workers_per_gpu, 'MB-Tune')
     if failed:
         sys.exit(1)

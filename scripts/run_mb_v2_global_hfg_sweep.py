@@ -64,7 +64,7 @@ def find_wm_dir(dtag, env_name):
     raise FileNotFoundError(f'Missing pretrained v2 world model params_0.pkl for {dtag} {env_name}')
 
 
-def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_root=SAVE_ROOT, env_filter=None, dir_filter=None, include_mid_h=False, non_canonical_only=False, canonical_only=False):
+def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_root=SAVE_ROOT, env_filter=None, dir_filter=None, include_mid_h=False, include_f90=False, non_canonical_only=False, canonical_only=False):
     # Order highest-signal (H, f) pairs first, symmetric Reverse & Forward
     hf_pairs = [
         (5, 0.25, 'f25'),
@@ -74,6 +74,18 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_r
         (1, 0.25, 'f25'),
         (1, 0.50, 'f50'),
     ]
+    if include_f90:
+        hf_pairs.extend([
+            (5, 0.90, 'f90'),
+            (1, 0.90, 'f90'),
+        ])
+    if include_mid_h:
+        f_list = [(0.25, 'f25'), (0.10, 'f10'), (0.50, 'f50')]
+        if include_f90:
+            f_list.append((0.90, 'f90'))
+        for H in (2, 3, 4):
+            for f_val, f_tag in f_list:
+                hf_pairs.append((H, f_val, f_tag))
     dirs = [('rev', 'reverse'), ('fwd', 'forward')]
     if dir_filter:
         dirs = [d for d in dirs if d[0] in dir_filter]
@@ -159,72 +171,6 @@ def build_jobs(seeds, betas=(0.50,), clip_max=100.0, warmup_steps=200000, save_r
                                 cmd=cmd,
                             ))
 
-            # Optional Phase 2: H in {2, 3, 4} x f in {0.10, 0.25, 0.50} at canonical gamma (+90 cells per beta)
-            if include_mid_h:
-                for H in (2, 3, 4):
-                    for f_val, f_tag in ((0.10, 'f10'), (0.25, 'f25'), (0.50, 'f50')):
-                        for dtag, direction in dirs:
-                            for short, env_base, canonical_g in ENVS:
-                                if env_filter and short not in env_filter:
-                                    continue
-                                gt = g_tag(canonical_g)
-                                env_name = env_base.replace('-v0', '-singletask-task1-v0')
-                                ddir = os.path.join(DATASET_ROOT, env_base)
-                                wm_dir = find_wm_dir(dtag, env_name)
-                                rg = f'mb_iql_v2_global_{dtag}_H{H}_{f_tag}_{btag}_{gt}_{env_name}'
-                                jid = (
-                                    f'ghfg-{dtag}-H{H}-{f_tag}-{gt}-{short}-s{seed}{w_suffix}'
-                                    if abs(beta - 0.50) < 1e-9
-                                    else f'ghfg-{dtag}-H{H}-{f_tag}-{bshort}-{gt}-{short}-s{seed}{w_suffix}'
-                                )
-                                cmd = [
-                                    VENV_PY, 'main_mbpo.py',
-                                    '--agent=agents/mb_iql.py',
-                                    f'--env_name={env_name}',
-                                    f'--dataset_dir={ddir}',
-                                    f'--save_dir={save_root}',
-                                    f'--run_group={rg}',
-                                    f'--job_id={jid}',
-                                    f'--seed={seed}',
-                                    f'--restore_path={wm_dir}',
-                                    '--restore_epoch=0',
-                                    '--offline_steps=1000000',
-                                    '--eval_interval=100000',
-                                    '--eval_episodes=15',
-                                    '--save_interval=250000',
-                                    '--keep_last_checkpoint_only=True',
-                                    '--delete_checkpoints_on_finish=True',
-                                    '--video_episodes=0',
-                                    '--wandb_mode=offline',
-                                    '--normalize_obs=False',
-                                    f'--staged_warmup_steps={warmup_steps}',
-                                    '--mb_rollout_freq=100000',
-                                    '--mb_batch_size=50000',
-                                    '--mb_retain_epoch=5',
-                                    f'--agent.direction={direction}',
-                                    f'--agent.discount={canonical_g}',
-                                    f'--agent.rollout_steps={H}',
-                                    f'--agent.model_data_fraction={f_val}',
-                                    '--agent.num_candidates=16',
-                                    '--agent.weight_mode=softmax',
-                                    f'--agent.weight_temperature={beta}',
-                                    f'--agent.weight_clip_max={clip_max}',
-                                    '--agent.resample_scope=global',
-                                    '--agent.rollout_chunk=1024',
-                                    '--agent.model_normalize_obs=True',
-                                    '--agent.model_lr_schedule=cosine',
-                                    '--agent.model_warmup_steps=5000',
-                                    '--agent.model_ema_decay=0.999',
-                                    '--agent.model_train_steps=300000',
-                                ]
-                                jobs.append(dict(
-                                    run_group=rg,
-                                    job_id=jid,
-                                    seed=seed,
-                                    canonical_w12_rg=None,
-                                    is_canonical=True,
-                                    cmd=cmd,
-                                ))
     return jobs
 
 
@@ -238,6 +184,7 @@ def main():
     ap.add_argument('--envs', type=str, default='')
     ap.add_argument('--dirs', type=str, default='')
     ap.add_argument('--include_mid_h', action='store_true')
+    ap.add_argument('--include_f90', action='store_true')
     ap.add_argument('--non_canonical_only', action='store_true')
     ap.add_argument('--canonical_only', action='store_true')
     ap.add_argument('--canonical_first', action='store_true',
@@ -270,6 +217,7 @@ def main():
         env_filter=env_filter,
         dir_filter=dir_filter,
         include_mid_h=args.include_mid_h,
+        include_f90=args.include_f90,
         non_canonical_only=args.non_canonical_only,
         canonical_only=args.canonical_only,
     )
