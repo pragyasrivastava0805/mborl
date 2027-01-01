@@ -299,7 +299,25 @@ class COMBOAgent(flax.struct.PyTreeNode):
         network_def = ModuleDict({k: v[0] for k, v in network_info.items()})
         network_params = network_def.init(init_rng, **{k: v[1] for k, v in network_info.items()})['params']
         network_params['modules_target_critic'] = network_params['modules_critic']
-        network = TrainState.create(network_def, network_params, tx=optax.adam(learning_rate=config['lr']))
+        lr_labels = {
+            'modules_actor': 'actor',
+            'modules_critic': 'critic',
+            'modules_lam': 'lam',
+            'modules_target_critic': 'frozen',
+        }
+        actor_lr = float(config.get('actor_lr', config['lr']))
+        critic_lr = float(config.get('critic_lr', config['lr']))
+        alpha_lr = float(config.get('alpha_lr', config['lr']))
+        network_tx = optax.multi_transform(
+            {
+                'actor': optax.adam(learning_rate=actor_lr),
+                'critic': optax.adam(learning_rate=critic_lr),
+                'lam': optax.adam(learning_rate=alpha_lr),
+                'frozen': optax.set_to_zero(),
+            },
+            lambda params: {k: jax.tree_util.tree_map(lambda _: lr_labels[k], v) for k, v in params.items()},
+        )
+        network = TrainState.create(network_def, network_params, tx=network_tx)
 
         model, elites = create_gaussian_model(model_rng, ex_observations, ex_goals, ex_actions, config)
 
@@ -313,6 +331,9 @@ def get_config():
         dict(
             agent_name='combo',
             lr=3e-4,
+            actor_lr=1e-4,
+            critic_lr=3e-4,
+            alpha_lr=3e-4,
             model_lr=3e-4,
             batch_size=1024,
             real_ratio=0.9,

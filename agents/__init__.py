@@ -6,8 +6,9 @@ from agents.idql import IDQLAgent
 from agents.iql import IQLAgent
 from agents.rebrac import ReBRACAgent
 
-# Standard model-based offline RL baselines (shared Gaussian ensemble interface)
+# Standard model-based offline RL baselines (shared Gaussian ensemble interface + MAC)
 from agents.combo import COMBOAgent
+from agents.mac import MACAgent
 from agents.mobile import MOBILEAgent
 from agents.mopo import MOPOAgent
 from agents.morel import MOReLAgent
@@ -26,5 +27,6 @@ agents = dict(
     morel=MOReLAgent,
     combo=COMBOAgent,
     mobile=MOBILEAgent,
+    mac=MACAgent,
     mb_iql=MBIQLAgent,
 )

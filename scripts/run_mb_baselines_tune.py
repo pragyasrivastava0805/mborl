@@ -102,23 +102,28 @@ def build_wm_jobs(env_filter=None):
 
 def build_tune_jobs(seeds, algo_filter=None, env_filter=None):
     # (algo, agent_file, tag, extra_agent_flags)
+    # Calibrated to official OGBench / scalembrl (MAC paper) parameter scales:
+    # - MAC: Table 7 reward profile (bs=256, 512x4, ACDataset), action_chunking in {5, 10} x H in {5, 10}
+    # - MOPO: beta in {0.003, 0.03, 0.1, 1.0} (scalembrl OGBench default=0.003 + standard paper scale)
+    # - MOReL: auto-scaled absorbing HALT <= -1/(1-gamma) (already 18/18 Loco-3 done with 82.2% AM-M)
+    # - MOBILE: beta in {0.003, 0.03, 0.5, 1.5, 3.0} (scalembrl default=0.003 + upper ICML 2023 scale)
+    # - COMBO: OGBench CQL-aligned actor_lr=1e-4, critic_lr=3e-4, bs=256 (4x faster), beta in {0.1, 0.3, 1.0, 5.0}
     configs = [
-        # COMBO (highest priority: already showed 100% AM-M at H=1)
-        ('combo', 'agents/combo.py', 'H1_f10_b0p5', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.5']),
-        ('combo', 'agents/combo.py', 'H1_f10_b1p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
-        ('combo', 'agents/combo.py', 'H1_f10_b5p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
-        ('combo', 'agents/combo.py', 'H1_f50_b1p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.5', '--agent.beta=1.0']),
-        ('combo', 'agents/combo.py', 'H5_f10_b0p5', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.5']),
-        ('combo', 'agents/combo.py', 'H5_f10_b1p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
-        ('combo', 'agents/combo.py', 'H5_f10_b5p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
-        # MOPO
+        # MAC (Scalable Offline MBRL with Action Chunks, main.py + Table 7 reward profile)
+        ('mac', 'agents/mac.py:reward', 'ac5_H5', ['--agent.action_chunking=5', '--agent.rollout_steps=5']),
+        ('mac', 'agents/mac.py:reward', 'ac5_H10', ['--agent.action_chunking=5', '--agent.rollout_steps=10']),
+        ('mac', 'agents/mac.py:reward', 'ac10_H5', ['--agent.action_chunking=10', '--agent.rollout_steps=5']),
+        ('mac', 'agents/mac.py:reward', 'ac10_H10', ['--agent.action_chunking=10', '--agent.rollout_steps=10']),
+        # MOPO (fast ~4h/run; includes scalembrl OGBench scale 0.003/0.03 + 0.1/1.0)
+        ('mopo', 'agents/mopo.py', 'H1_f10_b0p003', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.003']),
+        ('mopo', 'agents/mopo.py', 'H1_f10_b0p03', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.03']),
         ('mopo', 'agents/mopo.py', 'H1_f10_b0p1', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
         ('mopo', 'agents/mopo.py', 'H1_f10_b1p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
-        ('mopo', 'agents/mopo.py', 'H1_f10_b5p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
-        ('mopo', 'agents/mopo.py', 'H1_f50_b1p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.5', '--agent.beta=1.0']),
+        ('mopo', 'agents/mopo.py', 'H1_f50_b0p03', ['--agent.rollout_steps=1', '--agent.real_ratio=0.5', '--agent.beta=0.03']),
+        ('mopo', 'agents/mopo.py', 'H5_f10_b0p003', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.003']),
+        ('mopo', 'agents/mopo.py', 'H5_f10_b0p03', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.03']),
         ('mopo', 'agents/mopo.py', 'H5_f10_b0p1', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
         ('mopo', 'agents/mopo.py', 'H5_f10_b1p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
-        ('mopo', 'agents/mopo.py', 'H5_f10_b5p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
         # MOReL (auto-scaled absorbing HALT penalty <= -1/(1-gamma) to prevent negative-reward HALT exploit)
         ('morel', 'agents/morel.py', 'H1_f10_s1p5_hm1x', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
         ('morel', 'agents/morel.py', 'H1_f10_s1p5_hm1p5x', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.5']),
@@ -126,13 +131,27 @@ def build_tune_jobs(seeds, algo_filter=None, env_filter=None):
         ('morel', 'agents/morel.py', 'H5_f10_s1p5_hm1x', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
         ('morel', 'agents/morel.py', 'H5_f10_s1p5_hm1p5x', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=1.5', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.5']),
         ('morel', 'agents/morel.py', 'H5_f10_s3p0_hm1x', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.morel_thresh_std_mult=3.0', '--agent.halt_penalty_auto=True', '--agent.halt_penalty_mult=1.0']),
-        # MOBILE
-        ('mobile', 'agents/mobile.py', 'H1_f10_b0p1', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
+        # MOBILE (includes scalembrl 0.003/0.03 + 0.5/1.5/3.0)
+        ('mobile', 'agents/mobile.py', 'H1_f10_b0p003', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.003']),
+        ('mobile', 'agents/mobile.py', 'H1_f10_b0p03', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.03']),
         ('mobile', 'agents/mobile.py', 'H1_f10_b0p5', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.5']),
         ('mobile', 'agents/mobile.py', 'H1_f10_b1p5', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=1.5']),
-        ('mobile', 'agents/mobile.py', 'H5_f10_b0p1', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
+        ('mobile', 'agents/mobile.py', 'H1_f10_b3p0', ['--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=3.0']),
+        ('mobile', 'agents/mobile.py', 'H5_f10_b0p003', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.003']),
+        ('mobile', 'agents/mobile.py', 'H5_f10_b0p03', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.03']),
         ('mobile', 'agents/mobile.py', 'H5_f10_b0p5', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.5']),
         ('mobile', 'agents/mobile.py', 'H5_f10_b1p5', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=1.5']),
+        ('mobile', 'agents/mobile.py', 'H5_f10_b3p0', ['--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=3.0']),
+        # COMBO (OGBench CQL-aligned actor_lr=1e-4, bs=256 -> ~4x faster & covers winning CQL betas 0.1/0.3/1.0/5.0)
+        ('combo', 'agents/combo.py', 'H1_f10_b0p1_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
+        ('combo', 'agents/combo.py', 'H1_f10_b0p3_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=0.3']),
+        ('combo', 'agents/combo.py', 'H1_f10_b1p0_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
+        ('combo', 'agents/combo.py', 'H1_f10_b5p0_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=1', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
+        ('combo', 'agents/combo.py', 'H1_f50_b0p3_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=1', '--agent.real_ratio=0.5', '--agent.beta=0.3']),
+        ('combo', 'agents/combo.py', 'H5_f10_b0p1_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.1']),
+        ('combo', 'agents/combo.py', 'H5_f10_b0p3_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=0.3']),
+        ('combo', 'agents/combo.py', 'H5_f10_b1p0_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=1.0']),
+        ('combo', 'agents/combo.py', 'H5_f10_b5p0_cql', ['--agent.batch_size=256', '--agent.actor_lr=1e-4', '--agent.critic_lr=3e-4', '--agent.alpha_lr=3e-4', '--agent.rollout_steps=5', '--agent.real_ratio=0.9', '--agent.beta=5.0']),
     ]
 
     jobs = []
@@ -145,39 +164,61 @@ def build_tune_jobs(seeds, algo_filter=None, env_filter=None):
                     continue
                 env_name = env_base.replace('-v0', '-singletask-task1-v0')
                 ddir = os.path.join(DATASET_ROOT, env_base)
-                wm_dir = find_wm_dir(env_name)
                 rg = f'mb_tune_{algo}_{tag}_{env_name}'
                 jid = f'mbt-{algo}-{tag}-{short}-s{seed}'
-                cmd = [
-                    VENV_PY, 'main_mbpo.py',
-                    f'--agent={agent_file}',
-                    f'--env_name={env_name}',
-                    f'--dataset_dir={ddir}',
-                    f'--save_dir={SAVE_ROOT}',
-                    f'--run_group={rg}',
-                    f'--job_id={jid}',
-                    f'--seed={seed}',
-                    f'--restore_path={wm_dir}',
-                    '--restore_epoch=0',
-                    '--restore_model_only=True',
-                    '--offline_steps=1000000',
-                    '--eval_interval=100000',
-                    '--eval_episodes=15',
-                    '--save_interval=250000',
-                    '--keep_last_checkpoint_only=True',
-                    '--delete_checkpoints_on_finish=True',
-                    '--video_episodes=0',
-                    '--wandb_mode=offline',
-                    '--normalize_obs=True',
-                    '--mb_rollout_freq=5000',
-                    '--mb_batch_size=50000',
-                    '--mb_retain_epoch=5',
-                    '--agent.model_train_steps=300000',
-                    '--agent.num_dynamics=7',
-                    '--agent.num_elites=5',
-                    '--agent.model_layer_norm=True',
-                    f'--agent.discount={discount}',
-                ] + extra
+                if algo == 'mac':
+                    cmd = [
+                        VENV_PY, 'main.py',
+                        f'--agent={agent_file}',
+                        f'--env_name={env_name}',
+                        f'--dataset_dir={ddir}',
+                        f'--save_dir={SAVE_ROOT}',
+                        f'--run_group={rg}',
+                        f'--job_id={jid}',
+                        f'--seed={seed}',
+                        '--offline_steps=1000000',
+                        '--eval_interval=100000',
+                        '--eval_episodes=15',
+                        '--save_interval=250000',
+                        '--keep_last_checkpoint_only=True',
+                        '--delete_checkpoints_on_finish=True',
+                        '--video_episodes=0',
+                        '--wandb_mode=offline',
+                        '--normalize_obs=True',
+                        f'--agent.discount={discount}',
+                    ] + extra
+                else:
+                    wm_dir = find_wm_dir(env_name)
+                    cmd = [
+                        VENV_PY, 'main_mbpo.py',
+                        f'--agent={agent_file}',
+                        f'--env_name={env_name}',
+                        f'--dataset_dir={ddir}',
+                        f'--save_dir={SAVE_ROOT}',
+                        f'--run_group={rg}',
+                        f'--job_id={jid}',
+                        f'--seed={seed}',
+                        f'--restore_path={wm_dir}',
+                        '--restore_epoch=0',
+                        '--restore_model_only=True',
+                        '--offline_steps=1000000',
+                        '--eval_interval=100000',
+                        '--eval_episodes=15',
+                        '--save_interval=250000',
+                        '--keep_last_checkpoint_only=True',
+                        '--delete_checkpoints_on_finish=True',
+                        '--video_episodes=0',
+                        '--wandb_mode=offline',
+                        '--normalize_obs=True',
+                        '--mb_rollout_freq=5000',
+                        '--mb_batch_size=50000',
+                        '--mb_retain_epoch=5',
+                        '--agent.model_train_steps=300000',
+                        '--agent.num_dynamics=7',
+                        '--agent.num_elites=5',
+                        '--agent.model_layer_norm=True',
+                        f'--agent.discount={discount}',
+                    ] + extra
                 jobs.append(dict(run_group=rg, job_id=jid, cmd=cmd))
     return jobs
 
